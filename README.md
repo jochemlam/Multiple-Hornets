@@ -17,6 +17,7 @@
 - Pick your own cloak color from the menu, other players see it too.
 - With the compass equipped, the map shows where everybody else is, in the color of their cloak.
 - Chat and notifications (`Y` by default).
+- Speech bubbles: when you talk to an NPC near the others, or a boss talks to you, the others see the same bubbles.
 
 **Shared enemies and bosses**
 - Everybody in a room fights the *same* enemies and bosses. Health, attacks, deaths and boss phases are in sync.
@@ -53,7 +54,8 @@ Do **not** use it together with SSMP, BasicItemSync or BasicEnemySync. Multiple 
 3. **Host**: choose a port (default `26960`) and press *Host*. Other players need your IP address and the UDP port
    forwarded on your router, or a VPN such as Tailscale, ZeroTier or Radmin VPN. The bind address `0.0.0.0`
    accepts players on all network adapters; enter one of your PC's addresses to only accept them through that one.
-4. **Join**: enter the host's address and port and press *Join*.
+4. **Join**: enter the host's address and port and press *Join*. With Steam running you can also use *Join Game* on
+   the host in your Steam friend list: no address, port forwarding or VPN needed.
 5. Load a save file. Everyone plays on their own save, the mod keeps them in sync.
 
 The host can choose what is synced in the menu while hosting (enemies, items, world, bosses, wishes, maps).
@@ -85,14 +87,15 @@ wrong in co-op, the files of all players from that session are what is needed to
 
 ## Known limitations
 
-- Enemies created at runtime (for example some summons) are not shared: each player fights their own copy.
+- Enemies created at runtime (summons, pooled waves) are shared when every game spawns them the same number of times;
+  spawns with a random count stay local to each player.
 - Enemies target the player who currently owns them. Normal enemies go to whoever is closer or attacks them, a boss
   stays with one player until that player leaves it.
 - Only needle attacks, damage and the normal heal show their effects on other players. Silk skills, tools and the
   heals of some crests do not yet.
 - The cloak color only applies to Hornet's own sprite, not to separate objects showing her in some cutscenes. Each
   color uses up to about 64 MB of video memory per sprite sheet.
-- Direct IP connections only for now (no Steam lobbies).
+- Joining through Steam ignores a host password.
 
 ## License
 
