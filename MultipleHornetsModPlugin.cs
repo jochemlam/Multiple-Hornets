@@ -3,6 +3,7 @@ using BepInEx;
 using MultipleHornetsMod.Core;
 using MultipleHornetsMod.Game;
 using MultipleHornetsMod.Game.Players;
+using MultipleHornetsMod.Net;
 using MultipleHornetsMod.Sync.Enemies;
 using MultipleHornetsMod.Sync.World;
 using MultipleHornetsMod.UI;
@@ -38,6 +39,7 @@ public partial class MultipleHornetsModPlugin : BaseUnityPlugin
         EntityServer.Init();
         EnemySync.Init();
         DialogueMirror.Init();
+        SteamBridge.Init();
 
         Patching.PatchAll(Id);
 
@@ -73,6 +75,7 @@ internal sealed class Runner : MonoBehaviour
             Cocoon.Update();
             EnemySync.Update();
             DialogueMirror.Update();
+            SteamBridge.Update();
         }
         catch (Exception e)
         {

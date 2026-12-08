@@ -116,6 +116,7 @@ internal static class Session
         if (StartClient(server.LocalAddress, server.Port, password, out error))
         {
             ChatLog.AddSystem($"Hosting on {server.ListenDescription}.");
+            SteamBridge.OnHosting();
             return true;
         }
 
@@ -135,6 +136,7 @@ internal static class Session
 
     public static void Leave()
     {
+        SteamBridge.OnLeave();
         Client?.Disconnect();
         Client = null;
 
