@@ -37,3 +37,4 @@ Ported parts:
 
 The spawn tracing in `Sync/Enemies/RuntimeSpawns.cs` follows HKMultiplayerMOD (MIT License,
 Copyright (c) 2026 Yesid Robayo, EnemySync.OnSpawned/OnSpawn), as the Silksong Co-op fork did.
+- `Sync/Enemies/EnemyHpScaling.cs` and `Sync/Enemies/BossCatalog.cs` (enemy HP per player; the boss list comes from Silksong Together's bosses.json, MIT, Copyright (c) 2026 Ceplargo).

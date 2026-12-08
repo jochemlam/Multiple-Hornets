@@ -39,6 +39,7 @@ public partial class MultipleHornetsModPlugin : BaseUnityPlugin
         EntityServer.Init();
         EnemySync.Init();
         DialogueMirror.Init();
+        EnemyHpScaling.Init();
         SteamBridge.Init();
 
         Patching.PatchAll(Id);

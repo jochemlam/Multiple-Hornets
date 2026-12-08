@@ -30,6 +30,9 @@ internal sealed class ServerSettings
     [Setting("Sync maps", "Maps, map pins, markers and explored rooms are shared.")]
     public bool SyncMaps = true;
 
+    [Setting("Scale enemy HP", "Enemies get more HP per extra player (bosses x1.75, others x1.5 per extra player).")]
+    public bool ScaleEnemyHp = true;
+
     private static readonly List<FieldInfo> Fields = new();
 
     static ServerSettings()
