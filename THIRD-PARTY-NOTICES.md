@@ -39,3 +39,4 @@ The spawn tracing in `Sync/Enemies/RuntimeSpawns.cs` follows HKMultiplayerMOD (M
 Copyright (c) 2026 Yesid Robayo, EnemySync.OnSpawned/OnSpawn), as the Silksong Co-op fork did.
 - `Sync/Enemies/EnemyHpScaling.cs` and `Sync/Enemies/BossCatalog.cs` (enemy HP per player; the boss list comes from Silksong Together's bosses.json, MIT, Copyright (c) 2026 Ceplargo).
 - `Game/Players/CoopPauseHooks.cs` (the world keeps running while a menu is open in co-op).
+- `Game/Players/Unstuck.cs` (way out when Hornet cannot move; bench/menu watchdog; input reset).

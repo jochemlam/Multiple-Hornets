@@ -77,6 +77,7 @@ internal sealed class Runner : MonoBehaviour
             EnemySync.Update();
             DialogueMirror.Update();
             SteamBridge.Update();
+            Unstuck.Update();
         }
         catch (Exception e)
         {

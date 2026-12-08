@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Net;
 using System.Net.Sockets;
@@ -73,6 +73,8 @@ internal static class SteamBridge
         {
             if (!_joining) CloseProxy();
         };
+        // Joining through the overlay can leave its key held (see Unstuck.ResetInput).
+        Session.Connected += () => Game.Players.Unstuck.ResetInput("session started");
     }
 
     private static bool _joining;
@@ -372,7 +374,7 @@ internal static class SteamBridge
             _lobbyChat = Callback<LobbyChatUpdate_t>.Create(OnLobbyChat);
             // The overlay (Shift+Tab) takes the release of Tab, the map key: Tab stayed held and the map open for good
             // (real test 2026-12-07, player 2 joined through the overlay). Clear all input when it closes.
-            _overlay = Callback<GameOverlayActivated_t>.Create(c => { if (c.m_bActive == 0) ResetInput(); });
+            _overlay = Callback<GameOverlayActivated_t>.Create(c => { if (c.m_bActive == 0) Game.Players.Unstuck.ResetInput("Steam overlay closed"); });
             _ready = true;
             Log.Info($"[Steam] Ready as {SteamFriends.GetPersonaName()} ({SteamUser.GetSteamID().m_SteamID})");
             if (Session.IsHost) OnHosting();
@@ -386,18 +388,4 @@ internal static class SteamBridge
         return _ready;
     }
 
-    private static void ResetInput()
-    {
-        try
-        {
-            Input.ResetInputAxes();
-            InControl.InputManager.ClearInputState();
-            InputHandler.Instance?.inputActions?.ClearInputState();
-            Log.Info("[Steam] Overlay closed: input cleared");
-        }
-        catch (Exception e)
-        {
-            Log.Warn($"[Steam] Input clear failed: {e.Message}");
-        }
-    }
 }

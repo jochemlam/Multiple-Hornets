@@ -435,6 +435,8 @@ internal sealed class Overlay : MonoBehaviour
             }
 
             DrawProgressionStatus(styles);
+            GUILayout.Space(6f);
+            if (GUILayout.Button("I'm stuck: give Hornet back control", styles.Button)) Unstuck.Self("Unstuck button");
         }
 
         GUILayout.Space(8f);
