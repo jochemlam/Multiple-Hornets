@@ -8,7 +8,7 @@ internal static class Protocol
     /// <summary>
     /// Bumped whenever the wire format changes. Client and server must match exactly.
     /// </summary>
-    public const int Version = 9;
+    public const int Version = 10;
 
     public const string AppKey = "MultipleHornets";
     public const int DefaultPort = 26960;
@@ -85,6 +85,9 @@ internal enum Msg : byte
     CocoonState = 60,
     CocoonEnd = 61,
     CocoonWipe = 62,
+
+    // Speech bubbles shown to everybody close by
+    Dialogue = 63,
 }
 
 internal static class NetExtensions

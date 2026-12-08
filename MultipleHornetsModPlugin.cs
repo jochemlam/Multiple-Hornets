@@ -37,6 +37,7 @@ public partial class MultipleHornetsModPlugin : BaseUnityPlugin
         Cocoon.Init();
         EntityServer.Init();
         EnemySync.Init();
+        DialogueMirror.Init();
 
         Patching.PatchAll(Id);
 
@@ -71,6 +72,7 @@ internal sealed class Runner : MonoBehaviour
             FightGate.Update();
             Cocoon.Update();
             EnemySync.Update();
+            DialogueMirror.Update();
         }
         catch (Exception e)
         {
