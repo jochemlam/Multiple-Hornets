@@ -32,3 +32,8 @@ SOFTWARE.
 Ported parts:
 
 - `Sync/World/DialogueMirror.cs` (speech bubbles shown to the other players).
+- `Net/SteamBridge.cs` (Steam lobbies, friend list join, `connect_lobby`; reduced to a datagram tunnel).
+- `Sync/Enemies/RuntimeSpawns.cs` (tracing pool spawns back to the running spawn action).
+
+The spawn tracing in `Sync/Enemies/RuntimeSpawns.cs` follows HKMultiplayerMOD (MIT License,
+Copyright (c) 2026 Yesid Robayo, EnemySync.OnSpawned/OnSpawn), as the Silksong Co-op fork did.

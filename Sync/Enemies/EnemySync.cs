@@ -422,6 +422,7 @@ internal static class EnemySync
     private static void SwitchScene(string scene)
     {
         ReleaseAll();
+        RuntimeSpawns.Reset();
         _scene = scene;
         OwnerOverrides.Clear();
         PendingSnapshots.Clear();
@@ -630,6 +631,37 @@ internal static class EnemySync
         Log.Debug($"Registered enemy {path} as {id:X8} ({(entity.IsPuppet ? "puppet" : "owned")}, {entity.Fsms.Count} FSMs)");
     }
 
+    /// <summary>The entity id and FSM index of an FSM that belongs to a synced enemy.</summary>
+    public static bool TryGetBinding(Fsm fsm, out uint entityId, out int fsmIndex)
+    {
+        entityId = 0;
+        fsmIndex = 0;
+        if (!FsmBindings.TryGetValue(fsm, out var binding)) return false;
+        entityId = binding.Entity.Id;
+        fsmIndex = binding.Index;
+        return true;
+    }
+
+    /// <summary>A pooled enemy object is used again for a new spawn: drop what we knew about its previous life.</summary>
+    public static void Forget(HealthManager health)
+    {
+        Ignored.Remove(health);
+        if (!ByHealth.TryGetValue(health, out var entity)) return;
+        try
+        {
+            if (entity.IsValid && entity.IsPuppet) entity.SetPuppet(false);
+        }
+        catch (Exception e)
+        {
+            Log.Exception("EnemySync.Forget", e);
+        }
+
+        ByHealth.Remove(health);
+        Entities.Remove(entity.Id);
+        foreach (var binding in entity.Fsms) FsmBindings.Remove(binding.Fsm);
+        foreach (var animator in entity.Animators) ByAnimator.Remove(animator);
+    }
+
     /// <summary>
     /// Ids are a hash of the scene and the object's place in the hierarchy, which is the same in every game.
     /// Objects created at runtime ("(Clone)") have no reliable path and are not synced.
@@ -642,7 +674,8 @@ internal static class EnemySync
         var go = health.gameObject;
         var hero = HeroController.SilentInstance;
         if (hero && go.transform.root == hero.transform.root) return false;
-        if (!ScenePaths.TryGetPath(go, out path)) return false;
+        // Runtime-created enemies are named after the spawn action that made them (see RuntimeSpawns).
+        if (!ScenePaths.TryGetPath(go, out path) && !RuntimeSpawns.TryGetOrigin(go, out path)) return false;
 
         // FNV-1a
         var hash = 2166136261u;
