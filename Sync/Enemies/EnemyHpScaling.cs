@@ -61,6 +61,9 @@ internal static class EnemyHpScaling
         }
     }
 
+    /// <summary>The multiplier applied to this enemy (1 when not scaled). Used by the test bot.</summary>
+    public static float AppliedMultiplier(HealthManager health) => Done.TryGetValue(health, out var scaled) ? scaled.Multiplier : 1f;
+
     private static void ScaleAllActive()
     {
         foreach (var health in UnityEngine.Object.FindObjectsByType<HealthManager>(FindObjectsSortMode.None)) Scale(health);
