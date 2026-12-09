@@ -28,12 +28,15 @@ internal static class DialogueMirror
     private const float PartnerMayClickAfter = 5f, FollowTimeout = 20f;
     private const int MaxText = 6000;
 
-    private static bool _applying, _leading, _following, _heldHero;
+    private static bool _applying, _leading, _leadingBoss, _following, _heldHero;
     private static ushort _leader;
     private static float _boxAt;
     private static string _scene = "";
 
     internal static bool InConversation => _leading || _following || _heldHero;
+
+    /// <summary>A boss's conversation runs in our game, started while we ran that boss.</summary>
+    internal static bool LeadingBossConversation => _leading && _leadingBoss;
 
     public static void Init()
     {
@@ -104,6 +107,7 @@ internal static class DialogueMirror
             w.Put((Vector2)hero!.transform.position);
             Send(w);
             _leading = true;
+            _leadingBoss = boss;
             _boxAt = Time.unscaledTime;
         }
         catch (Exception e) { Log.Exception("DialogueMirror.Start", e); }

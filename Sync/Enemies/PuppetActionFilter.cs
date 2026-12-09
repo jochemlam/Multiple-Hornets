@@ -5,6 +5,7 @@ using System.Reflection;
 using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;
 using QuestPlaymakerActions;
+using MultipleHornetsMod.Sync.World;
 using UnityEngine;
 
 namespace MultipleHornetsMod.Sync.Enemies;
@@ -79,6 +80,10 @@ internal static class PuppetActionFilter
     public static bool IsPersonal(FsmStateAction action, Fsm fsm, bool takingOver)
     {
         if (takingOver && action is BeginSceneTransition) return false;
+
+        // The boss went to another player in the middle of its opening talk, which runs in our game: its end has to
+        // reach our conversation, or Hornet stays held for good (bot: Trobbio, owner changed during "Convo 1").
+        if (action is EndDialogue && DialogueMirror.LeadingBossConversation) return false;
 
         switch (action)
         {
