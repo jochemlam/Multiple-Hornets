@@ -223,7 +223,10 @@ internal sealed class Entity
         }
 
         var lowerPath = path.ToLowerInvariant();
-        entity.IsBossLike = health.hp >= 100 || health.bigEnemyDeath || lowerPath.Contains("boss");
+        // The HP of the game, before the co-op HP scaling: scaled-up normal enemies are no bosses (they kept a fight
+        // "running" after Sister Splinter died).
+        var baseHp = health.hp / EnemyHpScaling.AppliedMultiplier(health);
+        entity.IsBossLike = baseHp >= 100 || health.bigEnemyDeath || lowerPath.Contains("boss");
         entity.LastRemoteUpdate = Time.realtimeSinceStartup;
         return entity;
     }
