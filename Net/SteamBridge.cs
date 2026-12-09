@@ -106,6 +106,15 @@ internal static class SteamBridge
 
     // ---- Hosting --------------------------------------------------------------------------------------------------
 
+    /// <summary>The host's friends-only lobby is open: the friend list shows "Join Game".</summary>
+    public static bool HasLobby => _hosting && _lobby != CSteamID.Nil;
+
+    /// <summary>Steam's own invite window for the lobby (needs the Steam overlay).</summary>
+    public static void OpenInviteDialog()
+    {
+        if (HasLobby) SteamFriends.ActivateGameOverlayInviteDialog(_lobby);
+    }
+
     /// <summary>Called when this game starts hosting: friends can join through Steam from now on.</summary>
     public static void OnHosting()
     {

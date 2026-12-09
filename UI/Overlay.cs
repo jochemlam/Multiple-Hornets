@@ -393,7 +393,7 @@ internal sealed class Overlay : MonoBehaviour
         Field("Port", ref _hostPort, 5, styles);
         Field("Password", ref _hostPassword, 32, styles);
         GUILayout.Label("The save you load decides the shared playthrough: a new game starts a new one, an existing save continues its own.", styles.Hint);
-        GUILayout.Label("Other players need your IP and an open (forwarded) UDP port, or a VPN like Tailscale/ZeroTier.", styles.Hint);
+        GUILayout.Label("Steam friends join through your Steam friend list (Join Game) or an invite, once you host. Others need your IP and an open (forwarded) UDP port, or a VPN like Tailscale/ZeroTier.", styles.Hint);
         if (GUILayout.Button("Host", styles.Button))
         {
             SaveFields();
@@ -437,6 +437,20 @@ internal sealed class Overlay : MonoBehaviour
             DrawProgressionStatus(styles);
             GUILayout.Space(6f);
             if (GUILayout.Button("I'm stuck: give Hornet back control", styles.Button)) Unstuck.Self("Unstuck button");
+        }
+
+        if (Session.IsHost)
+        {
+            GUILayout.Space(6f);
+            if (SteamBridge.HasLobby)
+            {
+                if (GUILayout.Button("Invite Steam friends...", styles.Button)) SteamBridge.OpenInviteDialog();
+                GUILayout.Label("Friends can also right-click you in their Steam friend list and choose Join Game.", styles.Hint);
+            }
+            else
+            {
+                GUILayout.Label("Steam join: opening a Steam lobby... (Steam must be running; others can always join by IP)", styles.Hint);
+            }
         }
 
         GUILayout.Space(8f);
