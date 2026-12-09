@@ -13,7 +13,7 @@ using UnityEngine;
 namespace MultipleHornetsMod.Sync.World;
 
 /// <summary>
-/// Dying in a running fight keeps you in it. Respawning on a bench would put a player outside a fight that only lets
+/// Dying with a teammate in the room keeps you there, in a fight or not. Respawning on a bench would put a player outside a fight that only lets
 /// players in through its start, so the hero waits in a cocoon for a teammate instead. The hero never really dies
 /// here: enemies get no "hero dead" event to pose over, and nothing of a real death happens unless everybody goes down.
 /// </summary>
@@ -32,6 +32,7 @@ internal static class Cocoon
 
     private static bool _down;
     private static bool _allowDeath;
+    private static bool _inFight; // went down in a running fight: winning it frees us
     private static int _hits;
     private static float _cooldownUntil;
     private static float _protectedUntil;
@@ -79,7 +80,7 @@ internal static class Cocoon
         if (!hero) return;
 
         // Whoever won the fight for us does not have to come over and hit us as well.
-        if (!FightGate.IsFightRunning)
+        if (_inFight && !FightGate.IsFightRunning)
         {
             Free();
             return;
@@ -96,13 +97,14 @@ internal static class Cocoon
     /// <summary>Whether this death ends in a cocoon. Called by the game's own death, before anything of it happened.</summary>
     public static bool TryGoDown(HeroController hero, bool nonLethal)
     {
-        if (_allowDeath || _down || nonLethal || !Session.IsConnected || !FightGate.IsFightRunning || FightGate.IsMemoryRoom) return false;
+        if (_allowDeath || _down || nonLethal || !Session.IsConnected || FightGate.IsMemoryRoom) return false;
 
         var scene = GameState.CurrentScene;
         if (!Session.Players.Values.Any(player => player.Scene == scene)) return false;
 
         Log.Debug("Hero is down in a cocoon");
         _down = true;
+        _inFight = FightGate.IsFightRunning;
         _hits = 0;
         _cooldownUntil = 0f;
         _position = FindRestingPlace(hero);
@@ -325,7 +327,7 @@ internal static class Cocoon
     {
         if (!_down) return;
 
-        if (!FightGate.IsFightRunning)
+        if (_inFight && !FightGate.IsFightRunning)
         {
             Free();
             return;

@@ -34,6 +34,7 @@ internal static class HitSync
         var hero = HeroController.SilentInstance;
         if (!hero || damager.transform.root != hero.transform.root) return;
         if (target.GetComponentInParent<HealthManager>(true)) return;
+        if (IsBouncer(target)) return;
 
         var now = Time.realtimeSinceStartup;
         if (LastSent.TryGetValue(target, out var last) && now - last < RepeatInterval) return;
@@ -47,6 +48,12 @@ internal static class HitSync
         Log.Debug($"Hit on object {path}");
         Send(path, damager.attackType, damager.GetDirection(), hero.transform.position, isFirstHit);
     }
+
+    /// <summary>Bounce pads, shrooms and balloons are personal (as in the earlier co-op mod): only the one who hits one sees it react.</summary>
+    private static bool IsBouncer(GameObject target) =>
+        target.GetComponentInParent<BouncePod>(true) || target.GetComponentInParent<BounceShroom>(true) ||
+        target.GetComponentInParent<BounceBalloon>(true) || target.GetComponentInParent<BigBouncer>(true) ||
+        target.GetComponentInParent<HeroBouncer>(true);
 
     public static void Send(string path, AttackTypes attackType, float direction, Vector2 attackerPosition, bool isFirstHit)
     {
@@ -75,6 +82,7 @@ internal static class HitSync
             return;
         }
 
+        if (IsBouncer(target!)) return; // a sender with an older build
         if (BerrySync.TryBreak(target!, position)) return;
 
         RemoteHit.ApplyToObject(target!, attackType, direction, position, isFirstHit);
@@ -119,68 +127,6 @@ internal static class LeverTk2dReplayPatch
     private static void Postfix(Lever_tk2d __instance, (TrackTriggerObjects? Range, bool Replaced) __state)
     {
         if (__state.Replaced) __instance.canHitTrigger = __state.Range;
-    }
-}
-
-/// <summary>
-/// A pod bounces whoever hit it, and the game assumes that is the local hero: it pulls the hero to the pod and throws
-/// them up. A teammate's hit only shows what happens to the pod.
-/// </summary>
-[HarmonyPatch(typeof(BouncePod), nameof(BouncePod.Hit))]
-internal static class BouncePodReplayPatch
-{
-    private static bool Prefix(BouncePod __instance, HitInstance damageInstance, ref IHitResponder.HitResponse __result)
-    {
-        if (!RemoteHit.Active) return true;
-
-        __result = IHitResponder.Response.None;
-        if (!__instance.gameObject.activeInHierarchy || __instance.isBroken || !__instance.IsActive) return false;
-        if (!damageInstance.IsFirstHit || __instance.inertTimeLeft > 0f) return false;
-
-        __result = IHitResponder.Response.GenericHit;
-        __instance.lastHit = damageInstance;
-        __instance.lastHitCollider = null;
-        __instance.hitCount++;
-        if (__instance.hitsToBreak > 0 && __instance.hitCount >= __instance.hitsToBreak)
-        {
-            __instance.SetActive(value: false, isInstant: true);
-            __instance.isBroken = true;
-            __instance.PlayAnim(__instance.breakAnim);
-            __instance.onBreak.Invoke();
-        }
-
-        var direction = damageInstance.GetHitDirection(HitInstance.TargetType.BouncePod);
-        if (direction == HitInstance.HitDirection.Down && damageInstance.AttackType == AttackTypes.Nail)
-        {
-            __instance.PlayAnim(__instance.bounceAnim);
-            __instance.SpawnHitEffects();
-            __instance.SendBounceHit();
-        }
-        else
-        {
-            __instance.DoInertHit(direction != HitInstance.HitDirection.Left);
-        }
-
-        return false;
-    }
-}
-
-/// <summary>A balloon is the same, its bounce takes over the hero for as long as it lasts.</summary>
-[HarmonyPatch(typeof(BounceBalloon), nameof(BounceBalloon.Hit))]
-internal static class BounceBalloonReplayPatch
-{
-    private static bool Prefix(BounceBalloon __instance, ref IHitResponder.HitResponse __result)
-    {
-        if (!RemoteHit.Active) return true;
-
-        __result = IHitResponder.Response.None;
-        if (!__instance.isInflated) return false;
-
-        __result = IHitResponder.Response.GenericHit;
-        if (__instance.animator) __instance.animator.Play(BounceBalloon._bounceAnim, 0, 0f);
-        __instance.bounceSound.SpawnAndPlayOneShot(__instance.transform.position);
-        if (__instance.hitParticles) __instance.hitParticles.PlayParticles();
-        return false;
     }
 }
 

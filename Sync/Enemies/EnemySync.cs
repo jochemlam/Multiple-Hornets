@@ -391,6 +391,26 @@ internal static class EnemySync
         body.Put((byte)AttackTypes.Generic);
     }
 
+    /// <summary>
+    /// A sequence state the owner already left can still be waiting on its animation here, and the music it would
+    /// start after that never comes (Widow's rage: "Rage Scream 2" silences the music, then starts it after the scream).
+    /// </summary>
+    private static void RunSkippedMusic(FsmState? current)
+    {
+        if (current is not { IsSequence: true }) return;
+
+        var actions = current.Actions;
+        for (var i = ActiveActionIndexRef(current) + 1; i < actions.Length; i++)
+        {
+            var action = actions[i];
+            if (!action.Enabled || action is not (ApplyMusicCue or TransitionToAudioSnapshot)) continue;
+
+            Log.Debug($"Puppet {current.Fsm.Name}/{current.Name}: ran skipped {action.GetType().Name}");
+            action.Init(current);
+            action.OnEnter();
+        }
+    }
+
     /// <summary>Switches a puppet FSM to the owner's state, bypassing the transition block.</summary>
     public static void ForceSwitchState(Fsm fsm, FsmState state)
     {
@@ -398,6 +418,7 @@ internal static class EnemySync
         _forcingState = true;
         try
         {
+            RunSkippedMusic(fsm.ActiveState);
             fsm.SwitchState(state);
         }
         catch (Exception e)

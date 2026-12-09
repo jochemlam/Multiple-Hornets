@@ -227,10 +227,15 @@ internal static class FightGate
             hero.transform.position = _position;
         }
 
-        var giving = Input.GetKey(ModConfig.GiveUpKey) && !InputBlocker.IsBlocking && Time.timeScale > 0f;
+        var giving = (Input.GetKey(ModConfig.GiveUpKey) || InControl.InputManager.ActiveDevice.RightStickButton.IsPressed)
+                     && !InputBlocker.IsBlocking && Time.timeScale > 0f;
         _giveUpHeld = giving ? _giveUpHeld + Time.unscaledDeltaTime : 0f;
         if (_giveUpHeld >= GiveUpSeconds) GiveUp(hero);
     }
+
+    /// <summary>R3 for whoever plays with a controller, the keyboard key otherwise.</summary>
+    private static string GiveUpButton =>
+        InputHandler.SilentInstance?.lastActiveController == InControl.BindingSourceType.DeviceBindingSource ? "R3" : ModConfig.GiveUpKey.ToString();
 
     private static void TakeControl(HeroController hero)
     {
@@ -358,7 +363,7 @@ internal static class FightGate
             var where = string.Join(", ", others.Select(player => $"{player.Name}: {RoomOf(player)}"));
             detail = _giveUpHeld > 0f
                 ? "Keep holding to kill yourself..."
-                : $"{where}\nHold {ModConfig.GiveUpKey} to kill yourself and leave";
+                : $"{where}\nHold {GiveUpButton} to kill yourself and leave";
             return true;
         }
 
