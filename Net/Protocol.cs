@@ -91,6 +91,9 @@ internal enum Msg : byte
 
     // Host's testing tools (teleport, respawn boss, bench, unstuck)
     TestCommand = 64,
+
+    // Hornet's thrown tools and silk skills shown to the others
+    HeroSpawn = 65,
 }
 
 internal static class NetExtensions

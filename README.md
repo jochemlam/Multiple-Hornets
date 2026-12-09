@@ -91,8 +91,8 @@ wrong in co-op, the files of all players from that session are what is needed to
   spawns with a random count stay local to each player.
 - Enemies target the player who currently owns them. Normal enemies go to whoever is closer or attacks them, a boss
   stays with one player until that player leaves it.
-- Only needle attacks, damage and the normal heal show their effects on other players. Silk skills, tools and the
-  heals of some crests do not yet.
+- Thrown tools and silk skills that throw an object (Silk Spear, ...) are shown to the others as a harmless copy.
+  Effects attached to Hornet herself and the heals of some crests are not shown yet.
 - The cloak color only applies to Hornet's own sprite, not to separate objects showing her in some cutscenes. Each
   color uses up to about 64 MB of video memory per sprite sheet.
 - Joining through Steam ignores a host password.

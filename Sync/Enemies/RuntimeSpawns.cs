@@ -92,7 +92,7 @@ internal static class SpawnActionPatch
     {
         nameof(SpawnObjectFromGlobalPool), nameof(SpawnObjectFromGlobalPoolV2), "SpawnObjectFromGlobalPoolDelay",
         nameof(SpawnObjectFromGlobalPoolOverTime), "SpawnObjectFromGlobalPoolOverTimeV2", "SpawnRandomObjectsRadial",
-        "SpawnRandomObjectsRadialV2", nameof(CreateObject),
+        "SpawnRandomObjectsRadialV2", "SpawnRandomObjectsRadialRandom", "SpawnProjectile", "SpawnProjectileV2", nameof(CreateObject),
     };
 
     private static IEnumerable<MethodBase> TargetMethods()
@@ -148,6 +148,8 @@ internal static class PoolSpawnPatch
         if (_depth != 1 || action == null || !__result || action is CreateObject) return;
         try { RuntimeSpawns.OnSpawned(action, __result); }
         catch (Exception e) { Log.Exception("RuntimeSpawns.Pool", e); }
+        try { Game.Players.HeroSpawnMirror.OnSpawned(action, __result); }
+        catch (Exception e) { Log.Exception("HeroSpawnMirror.OnSpawned", e); }
     }
 
     private static Exception? Finalizer(Exception? __exception)

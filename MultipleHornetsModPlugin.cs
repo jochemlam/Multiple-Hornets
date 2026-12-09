@@ -41,6 +41,7 @@ public partial class MultipleHornetsModPlugin : BaseUnityPlugin
         DialogueMirror.Init();
         EnemyHpScaling.Init();
         TestingTools.Init();
+        HeroSpawnMirror.Init();
         SteamBridge.Init();
 
         Patching.PatchAll(Id);
@@ -79,6 +80,7 @@ internal sealed class Runner : MonoBehaviour
             DialogueMirror.Update();
             SteamBridge.Update();
             Unstuck.Update();
+            HeroSpawnMirror.Update();
         }
         catch (Exception e)
         {

@@ -41,3 +41,4 @@ Copyright (c) 2026 Yesid Robayo, EnemySync.OnSpawned/OnSpawn), as the Silksong C
 - `Game/Players/CoopPauseHooks.cs` (the world keeps running while a menu is open in co-op).
 - `Game/Players/Unstuck.cs` (way out when Hornet cannot move; bench/menu watchdog; input reset).
 - `Game/Players/TestingTools.cs` (host testing tools: teleport to a boss, respawn it, bench, unstuck).
+- `Game/Players/HeroSpawnMirror.cs` (thrown tools and silk skills shown to the others as visual copies).
