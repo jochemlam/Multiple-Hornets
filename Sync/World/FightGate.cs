@@ -39,6 +39,9 @@ internal static class FightGate
     private static bool _sawBoss;
     private static bool _sawBattle;
 
+    /// <summary>How many of the room's boss defeat flags were set when the running fight was first seen.</summary>
+    private static int? _defeatedAtStart;
+
     public static void Init()
     {
         Session.RegisterHandler(Msg.FightStatus, OnFightStatus);
@@ -88,6 +91,16 @@ internal static class FightGate
 
             if (BattleSync.IsAnyRunning) _sawBattle = true;
             else if (_sawBattle) EndFight();
+
+            // A boss room whose boss got its defeat flag during this fight ends it, even when the boss's hazards or
+            // minions under "Boss Scene" still count as boss-like (Sister Splinter's spikes never die).
+            var defeated = BossCatalog.DefeatedFlags(GameState.CurrentScene);
+            _defeatedAtStart ??= defeated;
+            if (defeated > _defeatedAtStart) EndFight();
+        }
+        else
+        {
+            _defeatedAtStart = null;
         }
 
         if (_held != null) Hold();

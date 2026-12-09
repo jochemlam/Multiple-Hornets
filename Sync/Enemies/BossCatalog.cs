@@ -23,6 +23,17 @@ internal sealed class BossFight
 
 internal static class BossCatalog
 {
+    /// <summary>How many boss fights of this room have their defeat flag set.</summary>
+    public static int DefeatedFlags(string scene)
+    {
+        var pd = PlayerData.instance;
+        if (pd == null) return 0;
+        var count = 0;
+        foreach (var fight in Fights)
+            if (fight.Scene == scene && fight.Flag.Length > 0 && pd.GetBool(fight.Flag)) count++;
+        return count;
+    }
+
     // Fights that start through a FSM. BattleScene bosses are covered by the arena check and listed in ArenaBosses.
     public static readonly BossFight[] Fights =
     {
