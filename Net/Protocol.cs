@@ -88,6 +88,9 @@ internal enum Msg : byte
 
     // Speech bubbles shown to everybody close by
     Dialogue = 63,
+
+    // Host's testing tools (teleport, respawn boss, bench, unstuck)
+    TestCommand = 64,
 }
 
 internal static class NetExtensions

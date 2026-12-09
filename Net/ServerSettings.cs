@@ -33,6 +33,9 @@ internal sealed class ServerSettings
     [Setting("Scale enemy HP", "Enemies get more HP per extra player (bosses x1.75, others x1.5 per extra player).")]
     public bool ScaleEnemyHp = true;
 
+    [Setting("Testing tools", "The host can send everybody to a boss, respawn it, send everybody to a bench and free stuck players.")]
+    public bool TestingTools = false;
+
     private static readonly List<FieldInfo> Fields = new();
 
     static ServerSettings()

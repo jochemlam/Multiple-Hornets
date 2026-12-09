@@ -469,6 +469,28 @@ internal sealed class Overlay : MonoBehaviour
             server.BroadcastSettings();
             ServerSettingsStore.Save(server.Settings);
         }
+
+        if (TestingTools.CanUse && GameState.InGameplay) DrawTestingTools(styles);
+    }
+
+    private static void DrawTestingTools(Styles styles)
+    {
+        GUILayout.Space(12f);
+        GUILayout.Label("Testing tools", styles.Header);
+        var bosses = TestingTools.Bosses;
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button("<", styles.Button, GUILayout.Width(30f))) TestingTools.Selected = (TestingTools.Selected + bosses.Length - 1) % bosses.Length;
+        GUILayout.Label(bosses[TestingTools.Selected].Name, styles.Label);
+        if (GUILayout.Button(">", styles.Button, GUILayout.Width(30f))) TestingTools.Selected = (TestingTools.Selected + 1) % bosses.Length;
+        GUILayout.EndHorizontal();
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button("Everyone there", styles.Button)) TestingTools.GoToBoss(TestingTools.Selected);
+        if (GUILayout.Button("Respawn boss", styles.Button)) TestingTools.RespawnBoss(TestingTools.Selected);
+        GUILayout.EndHorizontal();
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button("Everyone to bench", styles.Button)) TestingTools.BenchAll();
+        if (GUILayout.Button("Unstuck the others", styles.Button)) TestingTools.UnstuckOthers();
+        GUILayout.EndHorizontal();
     }
 
     private static void DrawProgressionStatus(Styles styles)

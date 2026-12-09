@@ -40,6 +40,7 @@ public partial class MultipleHornetsModPlugin : BaseUnityPlugin
         EnemySync.Init();
         DialogueMirror.Init();
         EnemyHpScaling.Init();
+        TestingTools.Init();
         SteamBridge.Init();
 
         Patching.PatchAll(Id);
