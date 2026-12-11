@@ -107,7 +107,7 @@ internal static class EnemySync
 
     public static void Update()
     {
-        var enabled = Session.IsConnected && Session.Settings.SyncEnemies && GameState.InGameplay;
+        var enabled = Session.IsConnected && Session.Settings.SyncEnemies && GameState.InGameplay && !World.SoloAreas.Contains(GameState.CurrentScene);
         var scene = enabled && GameState.CurrentScene != GameState.ReloadingRoom ? GameState.CurrentScene : "";
         if (scene != _scene) SwitchScene(scene);
         if (_scene.Length == 0) return;
@@ -535,8 +535,14 @@ internal static class EnemySync
         if (owner == _host) OwnerOverrides.Remove(id);
         else OwnerOverrides[id] = owner;
 
-        Log.Debug($"Enemy {id:X8} now belongs to {owner}");
-        if (Entities.TryGetValue(id, out var entity)) UpdateMode(entity);
+        if (!Entities.TryGetValue(id, out var entity) || !entity.IsValid)
+        {
+            Log.Debug($"Enemy {id:X8} now belongs to {owner}");
+            return;
+        }
+
+        Log.Debug($"Enemy {id:X8} {entity.Name} now belongs to {owner} at {(Vector2)entity.GameObject.transform.position} in {string.Join(",", entity.Fsms.Select(b => b.Fsm.ActiveStateName))}");
+        UpdateMode(entity);
     }
 
     private static void OnPlayerSceneChanged(PlayerInfo player, string oldScene)
@@ -1021,7 +1027,8 @@ internal static class EnemySync
             if (!stale && !interested && !triggered) continue;
 
             if (triggered) Log.Debug($"Enemy {entity.Name} reacts to us but not at its owner, claiming it");
-            foreach (var binding in entity.Fsms) binding.OwnDecisionState = null;
+            // Not forgotten: whoever gets the enemy has to know its state is stuck. It only stops asking again.
+            foreach (var binding in entity.Fsms) binding.LastOwnDecision = -100f;
 
             entity.LastRemoteUpdate = now;
             entity.LastInterest = -100f;

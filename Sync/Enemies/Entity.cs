@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using HarmonyLib;
 using HutongGames.PlayMaker;
 using LiteNetLib.Utils;
 using MultipleHornetsMod.Core;
@@ -254,14 +257,28 @@ internal sealed class Entity
     private static bool IsPartOfCorpse(HealthManager health, Transform transform)
     {
         var effects = health.GetComponent<EnemyDeathEffects>();
-        if (!effects || effects.instantiatedCorpses == null) return false;
+        if (!effects) return false;
 
-        foreach (var corpse in effects.instantiatedCorpses)
+        foreach (var corpse in InstantiatedCorpses(effects!))
         {
             if (corpse && transform.IsChildOf(corpse.transform)) return true;
         }
 
         return false;
+    }
+
+    // The game update of December 2026 (Sea of Sorrow) moved the corpses into corpse sets; the test copies still run the
+    // game before it. shortcut: reflection for both versions, drop the old field once no copy runs the old game.
+    private static readonly FieldInfo? OldCorpses = AccessTools.Field(typeof(EnemyDeathEffects), "instantiatedCorpses");
+    private static readonly FieldInfo? CorpseSets = AccessTools.Field(typeof(EnemyDeathEffects), "corpseSets");
+
+    private static IEnumerable<GameObject> InstantiatedCorpses(EnemyDeathEffects effects)
+    {
+        if (OldCorpses?.GetValue(effects) is GameObject[] old) return old;
+        if (CorpseSets?.GetValue(effects) is not System.Collections.IDictionary sets) return Array.Empty<GameObject>();
+
+        return sets.Values.Cast<object>()
+            .SelectMany(set => AccessTools.Field(set.GetType(), "instantiatedCorpses")?.GetValue(set) as GameObject[] ?? Array.Empty<GameObject>());
     }
 
     /// <summary>
@@ -378,20 +395,28 @@ internal sealed class Entity
         }
 
         // Waits and timers that finished while transitions were blocked would leave the FSM stuck forever,
-        // restarting the current state lets the AI continue from where the previous owner was.
+        // restarting the current state lets the AI continue from where the previous owner was. Only a state that
+        // wanted to move on is stuck: restarting any other starts its timers over (Crow Court: roosting crows that
+        // changed owner every few seconds roosted again each time and never came back down).
         var now = Time.realtimeSinceStartup;
         foreach (var binding in Fsms)
         {
             if (!binding.IsRunning) continue;
 
-            EnemySync.TakingOver = true;
-            try
+            var active = binding.Fsm.ActiveState;
+            var stuck = binding.OwnDecisionState == active || SkippedHeroAction(binding.Fsm, active);
+            var restart = FindStateBeforeHeroDied(binding.Fsm) ?? (stuck ? active : null);
+            if (restart != null)
             {
-                EnemySync.ForceSwitchState(binding.Fsm, FindStateBeforeHeroDied(binding.Fsm) ?? binding.Fsm.ActiveState);
-            }
-            finally
-            {
-                EnemySync.TakingOver = false;
+                EnemySync.TakingOver = true;
+                try
+                {
+                    EnemySync.ForceSwitchState(binding.Fsm, restart);
+                }
+                finally
+                {
+                    EnemySync.TakingOver = false;
+                }
             }
 
             // Whatever woke this enemy for us (e.g. walking into a boss arena) was refused while it was a
@@ -404,6 +429,10 @@ internal sealed class Entity
             }
         }
     }
+
+    /// <summary>An action about the hero (a chase, an aim) that the puppet left out has to start again for the new owner.</summary>
+    private static bool SkippedHeroAction(Fsm fsm, FsmState? state) =>
+        state != null && state.Actions.Any(action => action.Enabled && PuppetActionFilter.IsPersonal(action, fsm, false));
 
     /// <summary>
     /// The body of a puppet stays kinematic whatever its FSM says, so this is the only record of what the FSM wanted.

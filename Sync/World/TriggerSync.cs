@@ -31,12 +31,8 @@ internal static class TriggerSync
     /// <summary>Only these are shared. Most objects with a trigger are personal: reminders, sounds, area titles.</summary>
     private static readonly Rule[] Rules =
     {
-        new(new[] { "crumble" },
-            new[] { "Idle", "Check Collision", "Check Collision 2", "Try H Crumble" },
-            new[] { "Crumble Antic" }),
-        new(new[] { "collapser", "hatch" }, new[] { "Idle" }, new[] { "Antic Type", "Antic" }),
+        // Crumbling and collapsing platforms are parkour: everybody gets their own (as in the earlier co-op mod).
         new(new[] { "chain drop" }, new[] { "Idle" }, new[] { "Break Antic", "Slash Break" }),
-        new(new[] { "greymoor_breakable_plat" }, new[] { "Idle" }, new[] { "Break Effects" }),
         new(new[] { "breakable floor" }, new[] { "Idle", "Step On", "Step Off" }, new[] { "Check" }),
         new(new[] { "pilgrim trap wire" }, new[] { "Idle", "Cam Check", "Cam Check 2" }, new[] { "Touch", "Snap" }),
         new(new[] { "swamp trap wire" }, new[] { "Idle", "Check On Camera" }, new[] { "Touch", "Snap" }),
@@ -260,6 +256,7 @@ internal static class TriggerSync
 
         var scene = GameState.CurrentScene;
         if (!Session.Players.Values.Any(player => player.Scene == scene)) return;
+        if (!rule.Arena && SoloAreas.Contains(scene)) return;
 
         var hero = HeroController.SilentInstance;
         if (!hero) return;

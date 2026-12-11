@@ -50,10 +50,12 @@ internal static class HitSync
     }
 
     /// <summary>Bounce pads, shrooms and balloons are personal (as in the earlier co-op mod): only the one who hits one sees it react.</summary>
+    /// The swinging vine a Shellwood bounce bloom hangs from counts too.
     private static bool IsBouncer(GameObject target) =>
         target.GetComponentInParent<BouncePod>(true) || target.GetComponentInParent<BounceShroom>(true) ||
         target.GetComponentInParent<BounceBalloon>(true) || target.GetComponentInParent<BigBouncer>(true) ||
-        target.GetComponentInParent<HeroBouncer>(true);
+        target.GetComponentInParent<HeroBouncer>(true) || target.GetComponentInChildren<BouncePod>(true) ||
+        target.GetComponentInChildren<BounceShroom>(true) || target.GetComponentInChildren<HeroBouncer>(true);
 
     public static void Send(string path, AttackTypes attackType, float direction, Vector2 attackerPosition, bool isFirstHit)
     {
