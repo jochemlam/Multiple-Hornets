@@ -256,7 +256,6 @@ internal static class TriggerSync
 
         var scene = GameState.CurrentScene;
         if (!Session.Players.Values.Any(player => player.Scene == scene)) return;
-        if (!rule.Arena && SoloAreas.Contains(scene)) return;
 
         var hero = HeroController.SilentInstance;
         if (!hero) return;

@@ -38,7 +38,7 @@ internal static class EnemyHpScaling
     {
         try
         {
-            if (!health || health.isDead || !Session.Settings.ScaleEnemyHp || World.SoloAreas.Contains(health.gameObject.scene.name)) return;
+            if (!health || health.isDead || !Session.Settings.ScaleEnemyHp) return;
             var players = PlayerCount;
             if (players <= 1 || Done.TryGetValue(health, out _)) return;
 
