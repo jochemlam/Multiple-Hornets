@@ -915,7 +915,32 @@ internal static class EnemySync
         return best;
     }
 
+    /// <summary>
+    /// Bosses that share one script stay with one owner, as in the earlier co-op mod. Great Conchflies: each driller's
+    /// Death Checker waits until both are ready to die in the same game; split over two games, the one in the other game
+    /// stayed at -14 HP for good and that player's arena never opened.
+    /// </summary>
+    private static readonly (string Scene, string[] Names)[] SharedOwner =
+    {
+        ("Coral_11", new[] { "Driller A", "Driller B" }),
+    };
+
     private static void SendTransfer(uint id, ushort newOwner)
+    {
+        SendTransferOne(id, newOwner);
+        if (!Entities.TryGetValue(id, out var entity)) return;
+
+        foreach (var (scene, names) in SharedOwner)
+        {
+            if (scene != _scene || Array.IndexOf(names, entity.Name) < 0) continue;
+            foreach (var other in Entities.Values)
+            {
+                if (other != entity && other.IsValid && !other.IsPuppet && Array.IndexOf(names, other.Name) >= 0) SendTransferOne(other.Id, newOwner);
+            }
+        }
+    }
+
+    private static void SendTransferOne(uint id, ushort newOwner)
     {
         var writer = GameClient.Begin(Msg.EntityTransfer);
         writer.Put(_scene);
