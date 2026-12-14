@@ -203,7 +203,9 @@ internal static class FightGate
         var inPosition = hero.isHeroInPosition && !hero.cState.transitioning;
 
         // Only now, the server still has us in the last room while this one loads and would forget about us right away.
-        if (!held.Sent && inPosition)
+        // Somebody still talking (to the NPC that starts the fight, or watching the other's conversation) is not there
+        // yet: the boss comes once everybody finished (Last Judge's gate NPC). Never longer than TalkWait.
+        if (!held.Sent && inPosition && (!Talking || Time.unscaledTime - held.Since > TalkWait))
         {
             if (IsMemoryRoom || Session.Players.Count == 0)
             {
@@ -236,6 +238,21 @@ internal static class FightGate
     /// <summary>R3 for whoever plays with a controller, the keyboard key otherwise.</summary>
     private static string GiveUpButton =>
         InputHandler.SilentInstance?.lastActiveController == InControl.BindingSourceType.DeviceBindingSource ? "R3" : ModConfig.GiveUpKey.ToString();
+
+    private const float TalkWait = 30f;
+
+    private static readonly AccessTools.FieldRef<DialogueBox, bool> BoxOpen = AccessTools.FieldRefAccess<DialogueBox, bool>("isBoxOpen");
+
+    /// <summary>A conversation runs here: our own, one we watch, or its box is still open.</summary>
+    private static bool Talking
+    {
+        get
+        {
+            if (DialogueMirror.InConversation) return true;
+            var box = AccessTools.StaticFieldRefAccess<DialogueBox, DialogueBox>("_instance");
+            return box && BoxOpen(box);
+        }
+    }
 
     private static void TakeControl(HeroController hero)
     {
@@ -331,6 +348,9 @@ internal static class FightGate
 
         Log.Debug($"Fight {key} starts");
         Started.Add(key);
+
+        // The last page of the conversation that led here stayed on screen for the whole fight.
+        if (Talking) DialogueBox.EndConversation(true, null);
         _followUpsUntil = Time.unscaledTime + FollowUpSeconds;
         Drop();
         Run(held);
@@ -392,6 +412,7 @@ internal static class FightGate
         public GameObject Source { get; }
         public string Key { get; }
         public bool Sent { get; set; }
+        public float Since { get; } = Time.unscaledTime;
         public List<Start> Starts { get; } = new();
 
         /// <summary>A sensor keeps firing while the hero stands in it.</summary>

@@ -758,18 +758,21 @@ internal static class EnemySync
             var position = (Vector2)entity.Transform.position;
             var scaleX = entity.Transform.localScale.x;
             var rotation = entity.Transform.eulerAngles.z;
-            var flipX = entity.Sprite && entity.Sprite!.FlipX;
+            var rotationY = entity.Transform.eulerAngles.y;
+            var flipX = entity.Flipped;
 
             var changed = (position - entity.LastSentPosition).sqrMagnitude > 0.0001f ||
                           flipX != entity.LastSentFlipX ||
                           !Mathf.Approximately(scaleX, entity.LastSentScaleX) ||
                           Mathf.Abs(Mathf.DeltaAngle(rotation, entity.LastSentRotation)) > 0.5f ||
+                          Mathf.Abs(Mathf.DeltaAngle(rotationY, entity.LastSentRotationY)) > 0.5f ||
                           now - entity.LastTransformSend > TransformRefresh;
             if (!changed) continue;
 
             entity.LastSentPosition = position;
             entity.LastSentScaleX = scaleX;
             entity.LastSentRotation = rotation;
+            entity.LastSentRotationY = rotationY;
             entity.LastSentFlipX = flipX;
             entity.LastTransformSend = now;
 
@@ -777,6 +780,7 @@ internal static class EnemySync
             body.Put(position);
             body.Put(scaleX);
             body.Put(rotation);
+            body.Put(rotationY);
             body.Put(flipX);
             count++;
 
@@ -1164,10 +1168,11 @@ internal static class EnemySync
             var position = reader.GetVector2();
             var scaleX = reader.GetFloat();
             var rotation = reader.GetFloat();
+            var rotationY = reader.GetFloat();
             var flipX = reader.GetBool();
 
             if (!Entities.TryGetValue(id, out var entity) || !entity.IsValid || !entity.IsPuppet || OwnerOf(id) != sender) continue;
-            entity.ApplyRemoteTransform(senderTime, position, scaleX, rotation, flipX, now);
+            entity.ApplyRemoteTransform(senderTime, position, scaleX, rotation, rotationY, flipX, now);
         }
     }
 

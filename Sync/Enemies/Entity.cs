@@ -82,6 +82,7 @@ internal struct EntitySnapshot
     public Vector2 Position;
     public float ScaleX;
     public float Rotation;
+    public float RotationY;
     public bool FlipX;
     public int Hp;
     public short[] States;
@@ -95,6 +96,7 @@ internal struct EntitySnapshot
             Position = new Vector2(reader.GetFloat(), reader.GetFloat()),
             ScaleX = reader.GetFloat(),
             Rotation = reader.GetFloat(),
+            RotationY = reader.GetFloat(),
             FlipX = reader.GetBool(),
             Hp = reader.GetInt(),
         };
@@ -139,6 +141,7 @@ internal sealed class Entity
     private bool _hasRemoteTransform;
     private float _remoteScaleX = 1f;
     private float _remoteRotation;
+    private float _remoteRotationY;
     private bool _remoteFlipX;
     private readonly IHitEffectReciever? _hitEffects;
     private readonly List<MonoBehaviour> _enabledMovers = new();
@@ -154,6 +157,7 @@ internal sealed class Entity
         Transform = FindBody(health);
         Body = Transform.GetComponent<Rigidbody2D>();
         Sprite = Transform.GetComponent<tk2dBaseSprite>();
+        Renderer2D = Sprite ? null : Transform.GetComponent<SpriteRenderer>();
         _hitEffects = health.GetComponent<IHitEffectReciever>();
 
         // These move and animate an enemy by themselves, which on a puppet fights what the owner does.
@@ -178,6 +182,16 @@ internal sealed class Entity
     public Transform Transform { get; }
     public Rigidbody2D? Body { get; }
     public tk2dBaseSprite? Sprite { get; }
+
+    /// <summary>Newer enemies draw with a SpriteRenderer instead of tk2d and face by its flipX.</summary>
+    public SpriteRenderer? Renderer2D { get; }
+
+    /// <summary>
+    /// Which way the enemy faces, whatever it uses: the scale is sent separately, this is the sprite's flip. Some
+    /// enemies also face by turning 180 degrees around Y (sent as RotationY). Clockwork knights (Song Automaton)
+    /// faced the wrong way for whoever did not own them.
+    /// </summary>
+    public bool Flipped => Sprite ? Sprite!.FlipX : Renderer2D && Renderer2D!.flipX;
     public List<tk2dSpriteAnimator> Animators { get; } = new();
     public List<MonoBehaviour> Movers { get; } = new();
     public List<FsmBinding> Fsms { get; } = new();
@@ -209,6 +223,7 @@ internal sealed class Entity
     public Vector2 LastSentPosition { get; set; }
     public float LastSentScaleX { get; set; }
     public float LastSentRotation { get; set; }
+    public float LastSentRotationY { get; set; }
     public float LastTransformSend { get; set; } = -100f;
     public bool LastSentFlipX { get; set; }
     public float LastAnimSync { get; set; }
@@ -478,11 +493,12 @@ internal sealed class Entity
         EnemySync.ForceSwitchState(binding.Fsm, target);
     }
 
-    public void ApplyRemoteTransform(double senderTime, Vector2 position, float scaleX, float rotation, bool flipX, double now)
+    public void ApplyRemoteTransform(double senderTime, Vector2 position, float scaleX, float rotation, float rotationY, bool flipX, double now)
     {
         _interpolator.Add(senderTime, position, now);
         _remoteScaleX = scaleX;
         _remoteRotation = rotation;
+        _remoteRotationY = rotationY;
         _remoteFlipX = flipX;
         _hasRemoteTransform = true;
         LastRemoteUpdate = Time.realtimeSinceStartup;
@@ -654,6 +670,7 @@ internal sealed class Entity
         _interpolator.Clear();
         _remoteScaleX = snapshot.ScaleX;
         _remoteRotation = snapshot.Rotation;
+        _remoteRotationY = snapshot.RotationY;
         _remoteFlipX = snapshot.FlipX;
 
         for (var i = 0; i < snapshot.States.Length && i < Fsms.Count; i++)
@@ -676,7 +693,8 @@ internal sealed class Entity
         writer.Put(position.y);
         writer.Put(Transform.localScale.x);
         writer.Put(Transform.eulerAngles.z);
-        writer.Put(Sprite && Sprite!.FlipX);
+        writer.Put(Transform.eulerAngles.y);
+        writer.Put(Flipped);
         writer.Put(Health.hp);
         writer.Put((byte)Mathf.Min(Fsms.Count, 255));
         for (var i = 0; i < Fsms.Count && i < 255; i++)
@@ -765,11 +783,12 @@ internal sealed class Entity
         }
 
         if (Sprite && Sprite!.FlipX != _remoteFlipX) Sprite.FlipX = _remoteFlipX;
+        else if (Renderer2D && Renderer2D!.flipX != _remoteFlipX) Renderer2D.flipX = _remoteFlipX;
 
         var euler = Transform.eulerAngles;
-        if (Mathf.Abs(Mathf.DeltaAngle(euler.z, _remoteRotation)) > 0.1f)
+        if (Mathf.Abs(Mathf.DeltaAngle(euler.z, _remoteRotation)) > 0.1f || Mathf.Abs(Mathf.DeltaAngle(euler.y, _remoteRotationY)) > 0.1f)
         {
-            Transform.rotation = Quaternion.Euler(euler.x, euler.y, _remoteRotation);
+            Transform.rotation = Quaternion.Euler(euler.x, _remoteRotationY, _remoteRotation);
         }
     }
 
