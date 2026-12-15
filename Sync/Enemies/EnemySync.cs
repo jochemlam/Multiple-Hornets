@@ -1056,8 +1056,7 @@ internal static class EnemySync
             if (!stale && !interested && !triggered) continue;
 
             if (triggered) Log.Debug($"Enemy {entity.Name} reacts to us but not at its owner, claiming it");
-            // Not forgotten: whoever gets the enemy has to know its state is stuck. It only stops asking again.
-            foreach (var binding in entity.Fsms) binding.LastOwnDecision = -100f;
+            foreach (var binding in entity.Fsms) binding.OwnDecisionState = null;
 
             entity.LastRemoteUpdate = now;
             entity.LastInterest = -100f;

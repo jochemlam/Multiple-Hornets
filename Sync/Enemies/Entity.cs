@@ -410,28 +410,22 @@ internal sealed class Entity
         }
 
         // Waits and timers that finished while transitions were blocked would leave the FSM stuck forever,
-        // restarting the current state lets the AI continue from where the previous owner was. Only a state that
-        // wanted to move on is stuck: restarting any other starts its timers over (Crow Court: roosting crows that
-        // changed owner every few seconds roosted again each time and never came back down).
+        // restarting the current state lets the AI continue from where the previous owner was.
+        // (Restarting only stuck states, for Crow Court, left Trobbio under the stage floor when he changed owner
+        // during his "Exit"/"Move" dive; reverted 15 December.)
         var now = Time.realtimeSinceStartup;
         foreach (var binding in Fsms)
         {
             if (!binding.IsRunning) continue;
 
-            var active = binding.Fsm.ActiveState;
-            var stuck = binding.OwnDecisionState == active || SkippedHeroAction(binding.Fsm, active);
-            var restart = FindStateBeforeHeroDied(binding.Fsm) ?? (stuck ? active : null);
-            if (restart != null)
+            EnemySync.TakingOver = true;
+            try
             {
-                EnemySync.TakingOver = true;
-                try
-                {
-                    EnemySync.ForceSwitchState(binding.Fsm, restart);
-                }
-                finally
-                {
-                    EnemySync.TakingOver = false;
-                }
+                EnemySync.ForceSwitchState(binding.Fsm, FindStateBeforeHeroDied(binding.Fsm) ?? binding.Fsm.ActiveState);
+            }
+            finally
+            {
+                EnemySync.TakingOver = false;
             }
 
             // Whatever woke this enemy for us (e.g. walking into a boss arena) was refused while it was a
@@ -444,10 +438,6 @@ internal sealed class Entity
             }
         }
     }
-
-    /// <summary>An action about the hero (a chase, an aim) that the puppet left out has to start again for the new owner.</summary>
-    private static bool SkippedHeroAction(Fsm fsm, FsmState? state) =>
-        state != null && state.Actions.Any(action => action.Enabled && PuppetActionFilter.IsPersonal(action, fsm, false));
 
     /// <summary>
     /// The body of a puppet stays kinematic whatever its FSM says, so this is the only record of what the FSM wanted.
