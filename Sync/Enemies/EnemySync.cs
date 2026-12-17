@@ -982,6 +982,11 @@ internal static class EnemySync
         var now = Time.realtimeSinceStartup;
         if (now - entity.LastLocalEngage < EngageTimeout || now - entity.LastOwnerChange < OwnerChangeCooldown) return;
 
+        // A running boss stays with its owner while the owner is still fighting: every change restarts its state, and
+        // Trobbio (18 changes in one fight) vanished into the stage for a moment each time.
+        var self = HeroController.SilentInstance;
+        if (entity.IsBossLike && World.FightGate.IsFightRunning && self && !self!.cState.dead && !World.Cocoon.IsDown) return;
+
         // Something at their end woke it that does not exist at ours, so distance does not matter: here it would
         // keep waiting for our hero, like a boss that only starts when its owner is in the room.
         var hero = HeroController.SilentInstance;
