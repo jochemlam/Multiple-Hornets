@@ -1,104 +1,148 @@
 <div align="center">
 
-# :sewing_needle: Multiple Hornets
+# :sewing_needle: Multiple Hornets (co-op fork)
 
-[![GitHub license](https://img.shields.io/github/license/SiroxCW/Multiple-Hornets.svg?style=for-the-badge)](https://github.com/SiroxCW/Multiple-Hornets/blob/master/license)
+[![GitHub license](https://img.shields.io/github/license/jochemlam/Multiple-Hornets.svg?style=for-the-badge)](LICENSE)
 
 ![](https://raw.githubusercontent.com/michei69/disclaimers/refs/heads/main/ai/x4.png)
 
-**An all-in-one co-op multiplayer mod for Hollow Knight: Silksong which syncs everything.**
+**A co-op multiplayer mod for Hollow Knight: Silksong that syncs everything, tuned for playing the whole game together.**
 
 </div>
 
-## Features
+> [!IMPORTANT]
+> **This is a fork.** It is based on [**Multiple Hornets** by SiroxCW](https://github.com/SiroxCW/Multiple-Hornets)
+> (credits: [SiroxCW](https://github.com/SiroxCW) and [phimaster0303](https://github.com/phimaster0303)), which does
+> the heavy lifting: the networking, the player and enemy sync, and the shared progression. All credit for that goes to
+> them. This fork adds features and fixes on top, some of them ported from an earlier fork of
+> [Silksong Co-op by Nirok85](https://github.com/Nirok85/silksong-coop-mod). See [Credits](#credits).
+
+> [!NOTE]
+> **Made with AI.** The changes in this fork were written with an AI coding assistant (Claude Code by Anthropic),
+> directed, reviewed and play-tested by the maintainer. Changes were checked with automated two-player bot tests
+> and/or real two-player sessions, but expect rough edges.
+
+## What is in here
+
+The features are split by where they come from, so it is clear what this fork adds.
+
+### From Multiple Hornets (upstream)
 
 **Players**
 - See every other player in your room, with Hornet's real animations for every crest, and name tags.
 - Pick your own cloak color from the menu, other players see it too.
 - With the compass equipped, the map shows where everybody else is, in the color of their cloak.
 - Chat and notifications (`Y` by default).
-- Speech bubbles: when you talk to an NPC near the others, or a boss talks to you, the others see the same bubbles.
 
 **Shared enemies and bosses**
 - Everybody in a room fights the *same* enemies and bosses. Health, attacks, deaths and boss phases are in sync.
-- Every enemy is simulated by exactly one player (its owner) and follows that player. Enemies are handed over
-  automatically to whoever is fighting them, so enemies near you attack you.
+- Every enemy is simulated by exactly one player (its owner). Enemies are handed over automatically to whoever is
+  fighting them.
 - On the other players' screens an enemy is a puppet that still runs its own animations, hitboxes, projectiles and
-  sounds. There are no invisible hitboxes or projectiles.
+  sounds.
 - Your hits on a puppet are shown instantly and applied by the owner, with your needle upgrades and crest bonuses.
-- Joining a room in the middle of a fight shows the enemies as they are, including the ones already killed.
+- Joining a room in the middle of a fight shows the enemies as they are.
+- Fights wait until everybody is there, and players who die in a fight wait in a cocoon until a teammate frees them.
 
 **Shared progression**
-- Abilities, tools, silk skills, crests, mask shards, spool fragments, silk hearts, needle upgrades, tool pouch and
-  crafting kit upgrades.
-- Key items, wish items, relics, mementos and other collectables picked up in the world.
-- Opened shortcuts, levers, gates, broken walls, unlocked Bellway and Ventrica stations, rescued fleas, bell shrines.
-- Defeated bosses and cleared arenas, accepted and completed wishes.
-- Maps, pins, markers and explored rooms.
-- Late joiners catch up: the host remembers the shared playthrough, and everyone who joins later gets all of it.
-  Progress made by two players at the same time is merged, nothing gets lost or doubled.
-- Saves never get mixed up: every save remembers which co-op playthrough it belongs to (see below).
-- Enemy drops and repeatable shop purchases stay personal.
+- Abilities, tools, silk skills, crests, mask shards, spool fragments, silk hearts, needle and pouch upgrades.
+- Key items, wish items, relics, mementos, opened shortcuts, levers, gates, broken walls, stations, fleas, bell shrines.
+- Defeated bosses, cleared arenas, wishes, maps, pins and explored rooms.
+- Late joiners catch up, progress made at the same time is merged, and saves of different playthroughs never mix.
+
+### Ported from the Silksong Co-op fork
+
+These existed in our earlier fork of Silksong Co-op (MIT) and were rebuilt on top of Multiple Hornets:
+
+- **Speech bubbles:** when you talk to an NPC near the others, or a boss talks to you, the others see the same bubbles.
+  For a boss conversation the others are brought along, so everybody starts the fight together.
+- **Steam friend list join:** the host opens a friends-only Steam lobby; friends use *Join Game* or an invite. No IP
+  address, port forwarding or VPN needed. Also works when the game was closed (Steam starts it).
+- **Runtime enemies:** summons and pooled waves get the same id in every game, so they are shared too.
+- **Enemy HP per player:** with two players bosses have x1.75 HP and other enemies x1.5 (host setting).
+- **The world keeps running** while a player has the pause menu or inventory open, so the other game does not desync.
+- **"I'm stuck" button** (F5) and a watchdog that gives Hornet back control when a menu or a bench got stuck.
+- **Testing tools for the host** (host setting): send everybody to a boss, respawn it, everyone to a bench, unstuck the
+  others.
+- **Thrown tools and silk skills** (Silk Spear, ...) are shown to the others as harmless copies.
+
+### New in this fork
+
+- **Revive everywhere:** dying while a teammate is in the same room puts you in a cocoon outside fights too.
+- **Parkour is personal:** bounce pods, bounce blooms, balloons and crumbling or collapsing platforms only react to the
+  player who uses them, so nobody breaks a platform for the other.
+- **Invite Steam friends** button in the F5 menu, and a status line for the Steam lobby.
+- **Controller support** for giving up while waiting at a fight: hold `R3` (the prompt shows the button you use).
+- **Bosses that talk first** (Last Judge): the boss only comes in once every player finished the conversation.
+- **A running boss stays with its owner** while that player still fights, so it no longer jumps between games.
+- **Facing of newer enemies** (SpriteRenderer flip and Y rotation) is synced, so puppets look the way they move.
+- **Sea of Sorrow** (game update of December 2026) is supported; its new progression is shared like the rest.
+
+### Fixes compared to upstream
+
+- **Sister Splinter:** the fight now ends when the boss is defeated (its spikes kept it "running").
+- **Great Conchflies:** both drillers stay with one player, so the fight ends for everybody.
+- **Trobbio:** no longer vanishes under the stage, or leaves a player held after his opening lines.
+- **Widow:** the rage music plays for both players.
+- Boss detection ignores the HP scaling, so scaled normal enemies are not treated as bosses.
+- Owner changes are logged with position and state, to find sync problems from the logs.
 
 ## Installation
 
-Install with a Thunderstore mod manager (r2modman, Gale, ...), or manually: put `MultipleHornetsMod.dll` and
-`LiteNetLib.dll` into `BepInEx/plugins/MultipleHornets/`.
+1. Install [BepInEx 5](https://github.com/BepInEx/BepInEx) for Silksong.
+2. Put `MultipleHornetsMod.dll` and `LiteNetLib.dll` into `BepInEx/plugins/MultipleHornets/`.
+3. Every player needs the **same build**: different network versions refuse to connect.
 
-Do **not** use it together with SSMP, BasicItemSync or BasicEnemySync. Multiple Hornets replaces all three.
+Do **not** use it together with SSMP, BasicItemSync, BasicEnemySync, Silksong Co-op or upstream Multiple Hornets.
+Back up your saves first (`%USERPROFILE%\AppData\LocalLow\Team Cherry\Hollow Knight Silksong`): the mod writes a small
+playthrough marker into every save used for co-op.
 
 ## How to play
 
-1. Press `F5` (in the main menu or in game) to open the Multiple Hornets menu.
-2. Enter your name.
-3. **Host**: choose a port (default `26960`) and press *Host*. Other players need your IP address and the UDP port
-   forwarded on your router, or a VPN such as Tailscale, ZeroTier or Radmin VPN. The bind address `0.0.0.0`
-   accepts players on all network adapters; enter one of your PC's addresses to only accept them through that one.
-4. **Join**: enter the host's address and port and press *Join*. With Steam running you can also use *Join Game* on
-   the host in your Steam friend list: no address, port forwarding or VPN needed.
-5. Load a save file. Everyone plays on their own save, the mod keeps them in sync.
+1. Press `F5` (in the main menu or in game) to open the menu and enter your name.
+2. **Host:** press *Host*. With Steam running, friends can join from your Steam friend list (*Join Game*) or through
+   *Invite Steam friends...*. Without Steam, others need your IP address and the UDP port (default `26960`) forwarded,
+   or a VPN such as Tailscale or ZeroTier.
+3. **Join:** use *Join Game* in Steam, or enter the host's address and port and press *Join*.
+4. Load a save. Everyone plays on their own save, the mod keeps them in sync. The save the host loads decides the
+   shared playthrough.
 
-The host can choose what is synced in the menu while hosting (enemies, items, world, bosses, wishes, maps).
-
-### Playthroughs
-
-The save the host loads decides the shared playthrough. Every save that takes part in a playthrough remembers
-it (a small hidden entry in the save file), so saves of different playthroughs can never be mixed:
-
-- Host starts a new game: a new, empty playthrough.
-- Host loads a save: that save's playthrough. A save never used for co-op starts a new playthrough with its
-  own progress.
-- A player starts a new game while connected: the new save joins the playthrough.
-- A player loads a save of this playthrough: it catches up with everything that happened in the meantime.
-- A player loads a save that was never used for co-op: the menu asks first, since adding it shares its
-  progress with everyone.
-- A player loads a save of a different playthrough: progression is not shared for that save. Playing together
-  still works.
-- Until the host has loaded a save, nothing is shared.
-
-Every member's save carries the playthrough, so anyone of the group can host it later.
-
-Settings like key bindings live in `BepInEx/config/io.github.siroxcw.multiplehornetsmod.cfg`.
+The host chooses in the menu what is synced (enemies, items, world, bosses, wishes, maps), whether enemy HP scales,
+and whether the testing tools are available. Settings live in
+`BepInEx/config/io.github.siroxcw.multiplehornetsmod.cfg`.
 
 ## Logs
 
-Every game start writes its own file to `BepInEx/MultipleHornets-logs/`, the last 10 are kept. When something goes
-wrong in co-op, the files of all players from that session are what is needed to find out why.
+Every game start writes a file to `BepInEx/MultipleHornets-logs/` (the last 10 are kept). When something goes wrong,
+the files of all players of that session are what is needed to find out why.
 
 ## Known limitations
 
-- Enemies created at runtime (summons, pooled waves) are shared when every game spawns them the same number of times;
-  spawns with a random count stay local to each player.
-- Enemies target the player who currently owns them. Normal enemies go to whoever is closer or attacks them, a boss
-  stays with one player until that player leaves it.
-- Thrown tools and silk skills that throw an object (Silk Spear, ...) are shown to the others as a harmless copy.
-  Effects attached to Hornet herself and the heals of some crests are not shown yet.
-- The cloak color only applies to Hornet's own sprite, not to separate objects showing her in some cutscenes. Each
-  color uses up to about 64 MB of video memory per sprite sheet.
+- Enemies target the player who owns them. Normal enemies go to whoever is closer or attacks them; a boss stays with
+  one player while that player fights.
+- Summons spawned a random number of times stay local to each player.
+- Some end cutscenes (Last Judge, the Needolin scene after Widow) were not covered by the bot tests.
 - Joining through Steam ignores a host password.
+
+## Building
+
+```
+dotnet build MultipleHornetsMod.csproj -c Release -p:SkipPackage=true
+```
+
+`-p:SkipPackage=true` skips the Thunderstore packaging step. Without it the build also needs the Thunderstore CLI.
+
+## Credits
+
+- **[Multiple Hornets](https://github.com/SiroxCW/Multiple-Hornets)** by [SiroxCW](https://github.com/SiroxCW) and
+  [phimaster0303](https://github.com/phimaster0303): the base of this fork (GPL-3.0).
+- **[Silksong Co-op](https://github.com/Nirok85/silksong-coop-mod)** by Nirok85 and contributors (MIT): the parts
+  listed under "Ported from the Silksong Co-op fork".
+- **HKMultiplayerMOD** by Yesid Robayo (MIT): the idea for tracing spawned enemies.
+- **Silksong Together** by Ceplargo (MIT): the boss list used for HP scaling.
+
+See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for the licenses of the ported parts.
 
 ## License
 
-Multiple Hornets is licensed under the [GNU General Public License v3.0](LICENSE).
-
-Credits: [SiroxCW](https://github.com/SiroxCW) and [phimaster0303](https://github.com/phimaster0303).
+GNU General Public License v3.0, like upstream Multiple Hornets. See [LICENSE](LICENSE).
