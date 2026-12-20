@@ -60,15 +60,8 @@ internal static class TriggerSync
         new(new[] { "thick silk vines" }, new[] { "Idle" }, new[] { "Destroy" }),
         new(new[] { "return battle" }, new[] { "Idle" }, new[] { "Scene Setup" }, arena: true),
 
-        // One silk heart for everybody, it takes its collector into a memory and only counts when that ends.
-        new(new[] { "silk heart" },
-            new[]
-            {
-                "Init", "Pause", "Appear Start", "Shell Appear", "Heart Appear", "Form Effects", "Fall Down",
-                "Bob Up", "Bob Down", "Bob Up N", "Bob Down N", "Reappear",
-            },
-            new[] { "Take Control" },
-            collectedByOne: true),
+        // Silk hearts are not shared: each player collects their own and goes through their own memory, which is what
+        // opens the way out (Whiteward: whoever lost the heart to a teammate was shut in, in the dark, with no reward).
 
         // What starts a boss arena when the hero walks in. Bosses come out of these, without this they stay hidden or
         // asleep for everybody but the one who walked in. Whoever is elsewhere in the room follows when they get
@@ -260,12 +253,7 @@ internal static class TriggerSync
         var hero = HeroController.SilentInstance;
         if (!hero) return;
 
-        // Where something collectable hangs in the room does not matter, its name is enough to find it.
-        if (!ScenePaths.TryGetPath(go, out var path))
-        {
-            if (!rule.CollectedByOne) return;
-            path = go.name;
-        }
+        if (!ScenePaths.TryGetPath(go, out var path)) return;
 
         Log.Debug($"Object {path} {fsm.Name} -> {state.Name}");
 
@@ -284,16 +272,6 @@ internal static class TriggerSync
         var fsmName = reader.GetSafeString(128);
         var stateName = reader.GetSafeString(128);
         var position = reader.GetVector2();
-
-        // It may not have appeared here yet, and it does not stay where it was in the room once it did.
-        var name = path.Substring(path.LastIndexOf('/') + 1);
-        var mark = name.LastIndexOf('#');
-        var collected = FindRule(mark > 0 ? name.Substring(0, mark) : name);
-        if (collected is { CollectedByOne: true })
-        {
-            if (collected.To.Contains(stateName)) RemoveCollected(collected, fsmName);
-            return;
-        }
 
         var target = ScenePaths.Find(path);
         if (!target || !target!.activeInHierarchy)
@@ -374,26 +352,6 @@ internal static class TriggerSync
         Log.Debug("Arena of a dead boss opened");
     }
 
-    /// <summary>A teammate has it, what it unlocks arrives from them. Ours is gone unless we took it first.</summary>
-    private static void RemoveCollected(Rule rule, string fsmName)
-    {
-        var found = false;
-        foreach (var fsm in Object.FindObjectsByType<PlayMakerFSM>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-        {
-            if (fsm.FsmName != fsmName || FindRule(fsm.gameObject.name) != rule) continue;
-
-            // Past waiting means it is holding our hero right now, we were just as fast.
-            var running = fsm.gameObject.activeInHierarchy && fsm.Fsm.ActiveState != null;
-            if (running && !rule.From.Contains(fsm.ActiveStateName)) continue;
-
-            Log.Debug($"Object {fsm.gameObject.name} was collected by a teammate");
-            Object.Destroy(fsm.gameObject);
-            found = true;
-        }
-
-        if (found) ReleaseArena();
-    }
-
     private static bool OpensGates(Fsm fsm)
     {
         foreach (var transition in fsm.GlobalTransitions)
@@ -445,7 +403,7 @@ internal static class TriggerSync
         private readonly bool _inBattle;
 
         public Rule(
-            string[] names, string[] from, string[] to, bool collectedByOne = false, bool arena = false, bool fight = true,
+            string[] names, string[] from, string[] to, bool arena = false, bool fight = true,
             bool startsBattle = false, bool inBattle = false)
         {
             _startsBattle = startsBattle;
@@ -454,7 +412,6 @@ internal static class TriggerSync
             Names = names;
             From = from;
             To = to;
-            CollectedByOne = collectedByOne;
             Arena = arena;
         }
 
@@ -466,9 +423,6 @@ internal static class TriggerSync
 
         /// <summary>States that mean it started.</summary>
         public string[] To { get; }
-
-        /// <summary>Whoever starts it gets it, for the others it disappears instead of starting too.</summary>
-        public bool CollectedByOne { get; }
 
         /// <summary>It closes something around the room, the others follow once they are there.</summary>
         public bool Arena { get; }

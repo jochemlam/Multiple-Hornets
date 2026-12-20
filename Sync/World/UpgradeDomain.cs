@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using MultipleHornetsMod.Core;
 using MultipleHornetsMod.Game;
 
@@ -30,7 +31,8 @@ internal sealed class UpgradeDomain : IWorldDomain
             GiveSpoolFragment),
         new("heart", "obtained a silk heart",
             pd => pd.silkRegenMax,
-            _ => HeroController.instance.AddToMaxSilkRegen(1)),
+            _ => HeroController.instance.AddToMaxSilkRegen(1),
+            pd => pd.silkRegenMax--),
         new("needle", "upgraded the needle",
             pd => pd.nailUpgrades,
             pd => pd.nailUpgrades++),
@@ -46,7 +48,11 @@ internal sealed class UpgradeDomain : IWorldDomain
 
     public void Reset()
     {
-        foreach (var type in _types) type.Sources.Clear();
+        foreach (var type in _types)
+        {
+            type.Sources.Clear();
+            type.Unmatched.Clear();
+        }
     }
 
     public void CaptureAll(WorldReporter reporter)
@@ -75,6 +81,7 @@ internal sealed class UpgradeDomain : IWorldDomain
             if (pd == null || type.Have(pd) >= type.Sources.Count) return null;
 
             type.Give(pd);
+            if (type.Take != null) type.Unmatched.Add(entry.Key);
             return type.Description;
         }
 
@@ -92,10 +99,20 @@ internal sealed class UpgradeDomain : IWorldDomain
 
         foreach (var type in _types)
         {
-            var have = type.Have(pd);
             var index = 0;
-            while (type.Sources.Count < have)
+            while (type.Sources.Count < type.Have(pd))
             {
+                // Every player collects their own silk heart. One that a teammate's copy already gave us here is the
+                // same heart: taking ours as well would hand everybody a second one.
+                var given = type.Take == null ? null : type.Unmatched.FirstOrDefault(k => k.StartsWith($"{type.Prefix}{location}#"));
+                if (given != null)
+                {
+                    type.Unmatched.Remove(given);
+                    type.Take!(pd);
+                    Log.Debug($"Upgrade {given} was already given, ours is the same one");
+                    continue;
+                }
+
                 string key;
                 do
                 {
@@ -135,12 +152,13 @@ internal sealed class UpgradeDomain : IWorldDomain
 
     private sealed class UpgradeType
     {
-        public UpgradeType(string name, string description, Func<PlayerData, int> have, Action<PlayerData> give)
+        public UpgradeType(string name, string description, Func<PlayerData, int> have, Action<PlayerData> give, Action<PlayerData>? take = null)
         {
             Prefix = $"{WorldKeys.Upgrade}{name}:";
             Description = description;
             Have = have;
             Give = give;
+            Take = take;
         }
 
         public string Prefix { get; }
@@ -148,5 +166,11 @@ internal sealed class UpgradeDomain : IWorldDomain
         public Func<PlayerData, int> Have { get; }
         public Action<PlayerData> Give { get; }
         public HashSet<string> Sources { get; } = new();
+
+        /// <summary>Upgrades that can be collected by everybody themselves (silk hearts) and only one of which is real.</summary>
+        public Action<PlayerData>? Take { get; }
+
+        /// <summary>Given to us by a teammate's copy and not collected by us yet.</summary>
+        public HashSet<string> Unmatched { get; } = new();
     }
 }

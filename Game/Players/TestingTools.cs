@@ -45,7 +45,7 @@ internal static class TestingTools
         ("16 Cogwork Dancers", "Cog_Dancers", "bot1", "defeatedCogworkDancers"),
         ("17 Trobbio", "Library_13", "left1", "defeatedTrobbio"),
         ("19 Forebrothers Signis and Gron", "Dock_09", "left1", "defeatedDockForemen"),
-        ("20 The Unravelled", "Ward_02", "right1", "wardBossDefeated"),
+        ("20 The Unravelled", "Ward_02", "right1", "wardBossDefeated,wardBossEncountered,wardBossHatchOpened,collectedWardBossKey=1"),
         ("21 Disgraced Chef Lugoli", "Dust_Chef", "left1", "defeatedRoachkeeperChef"),
         ("22 Father of the Flame", "Belltown_08", "right1", "defeatedWispPyreEffigy"),
         ("23 Groal the Great", "Shadow_18", "left1", "DefeatedSwampShaman"),
