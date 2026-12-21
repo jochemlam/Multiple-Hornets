@@ -33,6 +33,9 @@ internal sealed class FsmBinding
     public PlayMakerFSM Component { get; }
     public Fsm Fsm { get; }
 
+    /// <summary>Where the attack lands, when the FSM picks that itself around its own hero or at random.</summary>
+    public FsmFloat? Aim { get; set; }
+
     /// <summary>State the owner is in, applied as soon as this FSM is running.</summary>
     public int DesiredState { get; set; } = -1;
 
@@ -241,6 +244,8 @@ internal sealed class Entity
             entity.Fsms.Add(new FsmBinding(entity, entity.Fsms.Count, fsm));
         }
 
+        if (entity.Name == "Conductor Boss") entity.AddSpears();
+
         var lowerPath = path.ToLowerInvariant();
         // The HP of the game, before the co-op HP scaling: scaled-up normal enemies are no bosses (they kept a fight
         // "running" after Sister Splinter died).
@@ -248,6 +253,22 @@ internal sealed class Entity
         entity.IsBossLike = baseHp >= 100 || health.bigEnemyDeath || lowerPath.Contains("boss");
         entity.LastRemoteUpdate = Time.realtimeSinceStartup;
         return entity;
+    }
+
+    /// <summary>
+    /// The Unravelled's spears lie next to the boss in the room. Every game picked its own spear and aimed it at its own
+    /// hero, so both players saw other spears burst out of the floor. As part of the boss they follow its owner too.
+    /// </summary>
+    private void AddSpears()
+    {
+        var folder = Transform.parent ? Transform.parent.Find("Attack Spears") : null;
+        if (!folder) return;
+
+        foreach (var spear in folder!.Cast<Transform>().OrderBy(child => child.name, StringComparer.Ordinal))
+        {
+            var fsm = spear.GetComponent<PlayMakerFSM>();
+            if (fsm && fsm.Fsm != null) Fsms.Add(new FsmBinding(this, Fsms.Count, fsm) { Aim = fsm.FsmVariables.FindFsmFloat("Attack X") });
+        }
     }
 
     private static Transform FindBody(HealthManager health)
