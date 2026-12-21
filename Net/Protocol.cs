@@ -8,7 +8,7 @@ internal static class Protocol
     /// <summary>
     /// Bumped whenever the wire format changes. Client and server must match exactly.
     /// </summary>
-    public const int Version = 11;
+    public const int Version = 12;
 
     public const string AppKey = "MultipleHornets";
     public const int DefaultPort = 26960;
@@ -94,6 +94,9 @@ internal enum Msg : byte
 
     // Hornet's thrown tools and silk skills shown to the others
     HeroSpawn = 65,
+
+    // An enemy that died stands up again for a later wave
+    EntityRevived = 66,
 }
 
 internal static class NetExtensions

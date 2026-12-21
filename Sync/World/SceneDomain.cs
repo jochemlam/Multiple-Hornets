@@ -187,6 +187,9 @@ internal sealed class SceneDomain : IWorldDomain
 
     private void ApplyBool(string scene, string id)
     {
+        // Personal: every player collects their own silk heart and goes through their own memory (see TriggerSync).
+        if (id.StartsWith("Silk Heart", StringComparison.Ordinal)) return;
+
         var sceneData = SceneData.instance.PersistentBools;
         var live = FindLive(_roomBools, scene, id);
 
