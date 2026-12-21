@@ -31,6 +31,7 @@ public partial class MultipleHornetsModPlugin : BaseUnityPlugin
         HitSync.Init();
         BerrySync.Init();
         TriggerSync.Init();
+        WhitewardCatchUp.Init();
         BattleSync.Init();
         FightGateServer.Init();
         FightGate.Init();

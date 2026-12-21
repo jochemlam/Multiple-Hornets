@@ -52,6 +52,7 @@ internal static class EnemySync
     private const byte EventHp = 3;
     private const byte EventDeath = 4;
     private const byte EventHitEffect = 5;
+    private const byte EventAim = 6;
 
     private static readonly Dictionary<uint, Entity> Entities = new();
     private static readonly Dictionary<Fsm, FsmBinding> FsmBindings = new();
@@ -250,6 +251,16 @@ internal static class EnemySync
         FsmBindings.Count > 0 && FsmBindings.TryGetValue(fsm, out var binding) && binding.Entity.IsPuppet &&
         binding.Entity.IsValid && !binding.Entity.Health.isDead;
 
+    /// <summary>Whose hero the actions of this FSM are about, when it belongs to a puppet.</summary>
+    public static bool TryGetPuppetOwner(Fsm fsm, out ushort owner)
+    {
+        owner = 0;
+        if (!IsPuppetFsm(fsm)) return false;
+
+        owner = OwnerOf(FsmBindings[fsm].Entity.Id);
+        return true;
+    }
+
     /// <summary>The enemy whose puppet action is starting right now, what it calls was not decided in this game.</summary>
     public static GameObject? PuppetActionOwner { get; private set; }
 
@@ -313,7 +324,16 @@ internal static class EnemySync
         if (index < 0) return;
 
         Log.Debug($"Enemy {binding.Entity.Name} -> {fsm.Name}/{state.Name} (hp {binding.Entity.Health.hp})");
-        var body = BeginEvent(EventState, binding.Entity);
+        NetDataWriter body;
+        if (binding.Aim != null)
+        {
+            // Before the state: the one that picked it is over by now, and this one moves there.
+            body = BeginEvent(EventAim, binding.Entity);
+            body.Put((byte)binding.Index);
+            body.Put(binding.Aim.Value);
+        }
+
+        body = BeginEvent(EventState, binding.Entity);
         body.Put((byte)binding.Index);
         body.Put((ushort)index);
     }
@@ -1154,6 +1174,13 @@ internal static class EnemySync
                     var state = reader.GetUShort();
                     if (entity != null) Log.Debug($"Puppet {entity.Name} <- {entity.DescribeState(fsm, state)} (hp {entity.Health.hp})");
                     entity?.ForceState(fsm, state, reenter: true);
+                    break;
+                }
+                case EventAim:
+                {
+                    var fsm = reader.GetByte();
+                    var aim = reader.GetFloat();
+                    if (entity != null && fsm < entity.Fsms.Count && entity.Fsms[fsm].Aim is { } target) target.Value = aim;
                     break;
                 }
                 case EventAnim:

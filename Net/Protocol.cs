@@ -8,7 +8,7 @@ internal static class Protocol
     /// <summary>
     /// Bumped whenever the wire format changes. Client and server must match exactly.
     /// </summary>
-    public const int Version = 12;
+    public const int Version = 13;
 
     public const string AppKey = "MultipleHornets";
     public const int DefaultPort = 26960;
@@ -97,6 +97,9 @@ internal enum Msg : byte
 
     // An enemy that died stands up again for a later wave
     EntityRevived = 66,
+
+    // How far Whiteward's room script is, asked and answered by the players in the room
+    RoomScript = 67,
 }
 
 internal static class NetExtensions
