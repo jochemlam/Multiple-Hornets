@@ -146,6 +146,7 @@ internal sealed class Entity
     private readonly IHitEffectReciever? _hitEffects;
     private readonly List<MonoBehaviour> _enabledMovers = new();
     private float _deathAppliedAt = -1f;
+    private bool _wasDead;
     private int _deathAttempts;
 
     private Entity(uint id, HealthManager health)
@@ -626,6 +627,36 @@ internal sealed class Entity
         }
 
         _deathAppliedAt = Time.realtimeSinceStartup;
+    }
+
+    /// <summary>True once when an enemy that was dead is alive again (reused in a later wave).</summary>
+    public bool CameBack()
+    {
+        if (Health.isDead)
+        {
+            _wasDead = true;
+            return false;
+        }
+
+        if (!_wasDead) return false;
+
+        // Its next death starts from nothing, or it would count as one that failed to finish.
+        _wasDead = false;
+        _deathAppliedAt = -1f;
+        _deathAttempts = 0;
+        foreach (var binding in Fsms) binding.PlayedAfterDeath.Clear();
+        return true;
+    }
+
+    /// <summary>We removed it as dead when we got here, and now it is used again.</summary>
+    public void UndoRemoval()
+    {
+        if (!RemovedDead || Health.battleScene) return;
+
+        Log.Debug($"Enemy {Name} is used again");
+        RemovedDead = false;
+        Health.isDead = false;
+        Transform.gameObject.SetActive(true);
     }
 
     /// <summary>

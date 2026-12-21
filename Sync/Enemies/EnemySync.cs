@@ -100,6 +100,7 @@ internal static class EnemySync
         Session.RegisterHandler(Msg.EntitySnapshot, OnEntitySnapshot);
         Session.RegisterHandler(Msg.EntitySnapshotRequest, OnEntitySnapshotRequest);
         Session.RegisterHandler(Msg.EntityDied, OnEntityDied);
+        Session.RegisterHandler(Msg.EntityRevived, OnEntityRevived);
 
         Session.Disconnected += () => SwitchScene("");
         Session.PlayerSceneChanged += OnPlayerSceneChanged;
@@ -131,6 +132,7 @@ internal static class EnemySync
         foreach (var entity in Entities.Values)
         {
             if (!entity.IsValid) continue;
+            if (entity.CameBack()) OnCameBack(entity);
             if (entity.IsPuppet) entity.PuppetUpdate();
             else OwnerUpdate(entity);
         }
@@ -203,6 +205,7 @@ internal static class EnemySync
 
             var outerOwner = PuppetActionOwner;
             PuppetActionOwner = state.Fsm.GameObject;
+            _refusedBy = null;
             try
             {
                 action.OnEnter();
@@ -224,11 +227,23 @@ internal static class EnemySync
 
             if (!action.Finished) state.ActiveActions.Add(action);
             if (state.Fsm.IsSwitchingState) return false;
+            if (_refusedBy == state.Fsm && action is BoolTest or IntCompare && StopsAtPhaseTest(state.Fsm)) return false;
             if (!action.Finished && state.IsSequence) return false;
         }
 
         return true;
     }
+
+    /// <summary>The FSM that refused a transition last, to see whether the action running now wanted one.</summary>
+    private static Fsm? _refusedBy;
+
+    /// <summary>
+    /// The Unravelled tests its phase first and leaves the state right away in phase 1; the spears come after that test.
+    /// A puppet may not leave, so it went on and threw them for whoever did not own the boss.
+    /// shortcut: only this boss, other enemies' tests can differ per game; extend the check when another boss needs it.
+    /// </summary>
+    private static bool StopsAtPhaseTest(Fsm fsm) =>
+        FsmBindings.TryGetValue(fsm, out var binding) && binding.Entity.Name == "Conductor Boss";
 
     /// <summary>What a dead enemy still does (a death sequence of its own) is not the owner's to decide anymore.</summary>
     public static bool IsPuppetFsm(Fsm fsm) =>
@@ -255,6 +270,7 @@ internal static class EnemySync
     /// </summary>
     public static void OnPuppetTransitionBlocked(Fsm fsm, FsmTransition transition)
     {
+        _refusedBy = fsm;
         var fsmEvent = transition?.FsmEvent;
         if (fsmEvent == null || !FsmBindings.TryGetValue(fsm, out var binding)) return;
 
@@ -516,6 +532,29 @@ internal static class EnemySync
         var scene = reader.GetSafeString(128);
         var id = reader.GetUInt();
         if (scene == _scene) MarkDead(id);
+    }
+
+    /// <summary>An enemy we saw die is alive again: whoever owns it tells the server, which would keep it dead.</summary>
+    private static void OnCameBack(Entity entity)
+    {
+        DeadIds.Remove(entity.Id);
+        if (entity.IsPuppet) return;
+
+        Log.Debug($"Enemy {entity.Name} came back");
+        var writer = GameClient.Begin(Msg.EntityRevived);
+        writer.Put(_scene);
+        writer.Put(entity.Id);
+        Session.Client?.Send(writer, Protocol.ChannelEntity, DeliveryMethod.ReliableOrdered);
+    }
+
+    private static void OnEntityRevived(NetDataReader reader)
+    {
+        var scene = reader.GetSafeString(128);
+        var id = reader.GetUInt();
+        if (scene != _scene) return;
+
+        DeadIds.Remove(id);
+        if (Entities.TryGetValue(id, out var entity) && entity.IsValid) entity.UndoRemoval();
     }
 
     /// <summary>The enemy died before we got here, or we missed it. Our copy of it was never told.</summary>

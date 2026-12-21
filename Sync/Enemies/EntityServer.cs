@@ -36,6 +36,7 @@ internal sealed class EntityServer
         server.Register(Msg.EntitySnapshot, OnSnapshot);
         server.Register(Msg.EntitySnapshotRequest, OnSnapshotRequest);
         server.Register(Msg.EntityDied, OnDied);
+        server.Register(Msg.EntityRevived, OnRevived);
 
         server.PlayerSceneChanged += OnPlayerSceneChanged;
         server.PlayerLeft += player =>
@@ -133,6 +134,23 @@ internal sealed class EntityServer
         var scene = reader.GetSafeString(128);
         var id = reader.GetUInt();
         if (scene == player.Scene && _scenes.TryGetValue(scene, out var state)) state.Dead.Add(id);
+    }
+
+    /// <summary>
+    /// Whiteward's husks play dead, reset themselves and come back in a later wave. Still listed as dead, the next
+    /// claim on one was answered with "it died" and removed it from that player's game, whose wave then never ended.
+    /// </summary>
+    private void OnRevived(ServerPlayer player, NetPacketReader reader)
+    {
+        var scene = reader.GetSafeString(128);
+        var id = reader.GetUInt();
+        if (scene != player.Scene || !_scenes.TryGetValue(scene, out var state)) return;
+
+        state.Dead.Remove(id);
+        var writer = GameServer.Begin(Msg.EntityRevived);
+        writer.Put(scene);
+        writer.Put(id);
+        _server.BroadcastToScene(scene, writer, Protocol.ChannelEntity, DeliveryMethod.ReliableOrdered, player);
     }
 
     private void SendDied(ServerPlayer target, string scene, uint id)
