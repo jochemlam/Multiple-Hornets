@@ -21,6 +21,10 @@ internal sealed class UpgradeDomain : IWorldDomain
     private const int PiecesPerMask = 4;
     private const int PartsPerSpool = 2;
 
+    // Upgrades everybody can collect themselves (silk hearts) that a teammate's copy gave us and that we did not collect
+    // yet. Kept in the save together with the upgrade itself: reconnecting or a trip to the menu must not forget it.
+    private const string GivenPrefix = "Given:";
+
     private readonly UpgradeType[] _types =
     {
         new("mask", "found a mask shard",
@@ -48,11 +52,7 @@ internal sealed class UpgradeDomain : IWorldDomain
 
     public void Reset()
     {
-        foreach (var type in _types)
-        {
-            type.Sources.Clear();
-            type.Unmatched.Clear();
-        }
+        foreach (var type in _types) type.Sources.Clear();
     }
 
     public void CaptureAll(WorldReporter reporter)
@@ -81,7 +81,7 @@ internal sealed class UpgradeDomain : IWorldDomain
             if (pd == null || type.Have(pd) >= type.Sources.Count) return null;
 
             type.Give(pd);
-            if (type.Take != null) type.Unmatched.Add(entry.Key);
+            if (type.Take != null) SetGiven(entry.Key, true);
             return type.Description;
         }
 
@@ -103,11 +103,12 @@ internal sealed class UpgradeDomain : IWorldDomain
             while (type.Sources.Count < type.Have(pd))
             {
                 // Every player collects their own silk heart. One that a teammate's copy already gave us here is the
-                // same heart: taking ours as well would hand everybody a second one.
-                var given = type.Take == null ? null : type.Unmatched.FirstOrDefault(k => k.StartsWith($"{type.Prefix}{location}#"));
+                // same heart: taking ours as well would hand everybody a second one. The room and not the location, because
+                // whoever reconnects during the memory comes back here with the first capture.
+                var given = type.Take == null ? null : FindGiven($"{type.Prefix}{GameState.CurrentScene}#");
                 if (given != null)
                 {
-                    type.Unmatched.Remove(given);
+                    SetGiven(given, false);
                     type.Take!(pd);
                     Log.Debug($"Upgrade {given} was already given, ours is the same one");
                     continue;
@@ -126,6 +127,17 @@ internal sealed class UpgradeDomain : IWorldDomain
             }
         }
     }
+
+    private static string? FindGiven(string keyStart)
+    {
+        if (!SceneData.instance.PersistentBools.scenes.TryGetValue(PlaythroughId.SceneName, out var entries)) return null;
+
+        return entries.Values.Where(e => e.Value && e.ID.StartsWith(GivenPrefix + keyStart))
+            .Select(e => e.ID.Substring(GivenPrefix.Length)).FirstOrDefault();
+    }
+
+    private static void SetGiven(string key, bool given) => SceneData.instance.PersistentBools.SetValue(
+        new PersistentItemData<bool> { SceneName = PlaythroughId.SceneName, ID = GivenPrefix + key, Value = given });
 
     private static void GiveMaskShard(PlayerData pd)
     {
@@ -169,8 +181,5 @@ internal sealed class UpgradeDomain : IWorldDomain
 
         /// <summary>Upgrades that can be collected by everybody themselves (silk hearts) and only one of which is real.</summary>
         public Action<PlayerData>? Take { get; }
-
-        /// <summary>Given to us by a teammate's copy and not collected by us yet.</summary>
-        public HashSet<string> Unmatched { get; } = new();
     }
 }
