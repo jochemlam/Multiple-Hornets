@@ -21,6 +21,7 @@ internal static class ModConfig
     private static ConfigEntry<bool> _showNames = null!;
     private static ConfigEntry<string> _cloakColor = null!;
     private static ConfigEntry<bool> _debugLogging = null!;
+    private static ConfigEntry<bool> _shareLogs = null!;
 
     public static void Init(ConfigFile config)
     {
@@ -40,6 +41,8 @@ internal static class ModConfig
         _maxPlayers = config.Bind("Hosting", "MaxPlayers", 8, "Maximum number of players when hosting.");
 
         _debugLogging = config.Bind("Debug", "VerboseLogging", false, "Write detailed sync information to the log.");
+        _shareLogs = config.Bind("Debug", "ShareLogsWithHost", false,
+            "Send this game's session log to the host at every bench and on exit to menu, to find problems.");
     }
 
     public static string Username
@@ -88,6 +91,12 @@ internal static class ModConfig
     {
         get => _showNames.Value;
         set => _showNames.Value = value;
+    }
+
+    public static bool ShareLogs
+    {
+        get => _shareLogs.Value;
+        set => _shareLogs.Value = value;
     }
 
     public static bool DebugLogging => _debugLogging?.Value ?? false;

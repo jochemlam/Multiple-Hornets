@@ -8,7 +8,7 @@ internal static class Protocol
     /// <summary>
     /// Bumped whenever the wire format changes. Client and server must match exactly.
     /// </summary>
-    public const int Version = 13;
+    public const int Version = 14;
 
     public const string AppKey = "MultipleHornets";
     public const int DefaultPort = 26960;
@@ -23,7 +23,10 @@ internal static class Protocol
     /// <summary>Enemy synchronisation.</summary>
     public const byte ChannelEntity = 2;
 
-    public const byte ChannelCount = 3;
+    /// <summary>Logs sent to the host. Kept separate so they never hold up the game's own messages.</summary>
+    public const byte ChannelLogs = 3;
+
+    public const byte ChannelCount = 4;
 
     public const int MaxNameLength = 20;
     public const int MaxChatLength = 200;
@@ -100,6 +103,10 @@ internal enum Msg : byte
 
     // How far Whiteward's room script is, asked and answered by the players in the room
     RoomScript = 67,
+
+    // A piece of a player's session log for the host, and the host's answer: how much of that log it has
+    LogChunk = 68,
+    LogReceived = 69,
 }
 
 internal static class NetExtensions

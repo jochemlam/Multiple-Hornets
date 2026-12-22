@@ -116,6 +116,9 @@ and whether the testing tools are available. Settings live in
 Every game start writes a file to `BepInEx/MultipleHornets-logs/` (the last 10 are kept). When something goes wrong,
 the files of all players of that session are what is needed to find out why.
 
+A player who joins can tick *Share logs with host* in the `F5` menu (off by default). Their log then goes to the host at
+every bench and on exit to menu, into `BepInEx/MultipleHornets-logs/from-<player name>/` (the last 10 are kept).
+
 ## Known limitations
 
 - Enemies target the player who owns them. Normal enemies go to whoever is closer or attacks them; a boss stays with

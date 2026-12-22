@@ -17,6 +17,7 @@
     <Compile Include="../../Net/GameServer.cs" />
     <Compile Include="../../Net/GameClient.cs" />
     <Compile Include="../../Net/Protocol.cs" />
+    <Compile Include="../../Net/LogShare.cs" />
     <Compile Include="../../Net/ServerSettings.cs" />
     <Compile Include="../../Core/Log.cs" /><Compile Include="../../Core/SessionLog.cs" />
     <Compile Include="../../Core/ModConfig.cs" />

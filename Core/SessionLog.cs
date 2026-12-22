@@ -12,7 +12,7 @@ namespace MultipleHornetsMod.Core;
 /// </summary>
 internal sealed class SessionLog : ILogListener
 {
-    private const int KeptSessions = 10;
+    public const int KeptSessions = 10;
 
     private static readonly object WriteLock = new();
     private static readonly DateTime Started = DateTime.Now;
@@ -20,11 +20,13 @@ internal sealed class SessionLog : ILogListener
 
     public static string FilePath { get; private set; } = "";
 
+    public static string Folder => Path.Combine(BepInEx.Paths.BepInExRootPath, "MultipleHornets-logs");
+
     public static void Init()
     {
         try
         {
-            var directory = Path.Combine(BepInEx.Paths.BepInExRootPath, "MultipleHornets-logs");
+            var directory = Folder;
             Directory.CreateDirectory(directory);
 
             foreach (var old in new DirectoryInfo(directory).GetFiles("session-*.log")

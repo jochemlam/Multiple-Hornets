@@ -204,6 +204,7 @@ internal static class Program
 
         BindTests();
         ServerModuleTests.Run(Check, Pump);
+        LogShareTests.Run(Check, Pump);
         Console.WriteLine(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
         return _failures;
     }
