@@ -17,22 +17,37 @@ namespace MultipleHornetsMod.Net;
 /// </summary>
 internal static class LogShare
 {
-    public const int ChunkSize = 32 * 1024;
+    public const int ChunkSize = 128 * 1024;
     public const long MaxFileSize = 64 * 1024 * 1024;
 
     // The name comes from another PC and becomes a file name here.
     private static readonly Regex FileName = new(@"\Asession-[0-9]{4}(-[0-9]{2}){2}_[0-9]{2}(-[0-9]{2}){2}\.log\z");
 
-    /// <summary>The log from the offset on. Without content it only asks the host how much it has.</summary>
-    public static NetDataWriter WriteChunk(string path, long offset, bool withContent)
+    public static bool IsLogName(string name) => FileName.IsMatch(name);
+
+    /// <summary>
+    /// Tells this host apart from others, so what a player still has to send never goes to somebody else.
+    /// </summary>
+    public static string HostId(string folder)
+    {
+        var path = Path.Combine(folder, "host_id.txt");
+        if (File.Exists(path) && Guid.TryParse(File.ReadAllText(path), out var known)) return known.ToString("N");
+
+        var id = Guid.NewGuid().ToString("N");
+        File.WriteAllText(path, id);
+        return id;
+    }
+
+    /// <summary>The log from the offset on, never past the end. An empty piece only asks the host how much it has.</summary>
+    public static NetDataWriter WriteChunk(string path, long offset, long end)
     {
         var data = Array.Empty<byte>();
-        if (withContent)
+        if (offset < end)
         {
             using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
             file.Seek(offset, SeekOrigin.Begin);
             var buffer = new byte[ChunkSize];
-            var length = file.Read(buffer, 0, buffer.Length);
+            var length = file.Read(buffer, 0, (int)Math.Min(buffer.Length, end - offset));
 
             using var packed = new MemoryStream();
             using (var gzip = new GZipStream(packed, CompressionLevel.Fastest)) gzip.Write(buffer, 0, length);
@@ -42,22 +57,23 @@ internal static class LogShare
         var writer = GameClient.Begin(Msg.LogChunk);
         writer.Put(Path.GetFileName(path));
         writer.Put(offset);
-        writer.PutBytesWithLength(data);
+        writer.Put(data);
         return writer;
     }
 
     /// <summary>Host side: stores the logs in a folder per player.</summary>
-    public static void Register(GameServer server, string folder) => server.Register(Msg.LogChunk, (player, reader) =>
+    public static void Register(GameServer server, string folder, string hostId) => server.Register(Msg.LogChunk, (player, reader) =>
     {
         var name = reader.GetSafeString(64);
         var offset = reader.GetLong();
-        var data = reader.GetBytesWithLength();
-        if (!FileName.IsMatch(name)) return;
+        var data = reader.GetRemainingBytes();
+        if (!IsLogName(name)) return;
 
         var length = Store(Path.Combine(folder, FolderName(player.Name)), name, offset, data);
         var writer = GameServer.Begin(Msg.LogReceived);
         writer.Put(name);
         writer.Put(length);
+        writer.Put(hostId);
         server.Send(player, writer, Protocol.ChannelLogs, DeliveryMethod.ReliableOrdered);
     });
 

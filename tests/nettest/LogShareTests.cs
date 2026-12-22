@@ -24,18 +24,21 @@ internal static class LogShareTests
             Grow(20000);
 
             var server = new GameServer();
-            LogShare.Register(server, hostFolder);
+            LogShare.Register(server, hostFolder, LogShare.HostId(root));
             server.Start(port, "", 8, out _);
             var client = new TestClient("Wes <..>");
             var pieces = 0;
             var answer = -1L;
+            var end = long.MaxValue;
+            var host = "";
             void Send(long offset, bool content) =>
-                client.Client.Send(LogShare.WriteChunk(path, offset, content), Protocol.ChannelLogs, DeliveryMethod.ReliableOrdered);
+                client.Client.Send(LogShare.WriteChunk(path, offset, content ? end : 0), Protocol.ChannelLogs, DeliveryMethod.ReliableOrdered);
             client.Client.Register(Msg.LogReceived, r =>
             {
                 r.GetString();
                 answer = r.GetLong();
-                if (answer >= new FileInfo(path).Length) return;
+                host = r.GetString();
+                if (answer >= Math.Min(end, new FileInfo(path).Length)) return;
                 pieces++;
                 Send(answer, true);
             });
@@ -66,12 +69,12 @@ internal static class LogShareTests
                 var w = GameClient.Begin(Msg.LogChunk);
                 w.Put(bad);
                 w.Put(0L);
-                w.PutBytesWithLength(new byte[] { 1, 2, 3 });
+                w.Put(new byte[] { 1, 2, 3 });
                 client.Client.Send(w, Protocol.ChannelLogs, DeliveryMethod.ReliableOrdered);
             }
 
             pump(server, new[] { client }, 200);
-            check(Directory.GetFiles(root, "*", SearchOption.AllDirectories).Length == 2, "other file names are refused");
+            check(Directory.GetFiles(root, "*", SearchOption.AllDirectories).Length == 3, "other file names are refused");
 
             // Old copies make room, like the player's own logs.
             for (var i = 0; i < 12; i++) File.WriteAllText(Path.Combine(Path.GetDirectoryName(copy)!, $"session-2026-01-{i + 1:00}_00-00-00.log"), "x");
@@ -82,6 +85,27 @@ internal static class LogShareTests
             pump(server, new[] { client }, 300);
             var kept = Directory.GetFiles(Path.GetDirectoryName(copy)!);
             check(kept.Length == 10 && kept.Any(f => f.EndsWith(name)) && kept.Any(f => f.EndsWith("12-23_20-00-00.log")), $"the last 10 logs are kept ({kept.Length})");
+
+            // Only up to where the log was shared: what was written later stays here.
+            path = Path.Combine(root, "session-2026-12-24_20-00-00.log");
+            Grow(5000);
+            end = 40000;
+            Send(0, false);
+            pump(server, new[] { client }, 500);
+            check(answer == 40000 && new FileInfo(path).Length > 40000, $"nothing past the shared end is sent ({answer})");
+            check(host.Length == 32 && host == LogShare.HostId(root), "the host has a lasting id");
+
+            // The list survives a crash: an open entry stays open, a closed one keeps its end, per host.
+            var listPath = Path.Combine(root, "list.txt");
+            var list = new SharedLogList(listPath);
+            list.Open(name, "hostA");
+            check(new SharedLogList(listPath).TryGetEnd(name, "hostA", out var open) && open == -1, "a crash leaves the whole log to send");
+            list.Close(name, 123);
+            list = new SharedLogList(listPath);
+            check(list.TryGetEnd(name, "hostA", out var closed) && closed == 123, "after a normal end only that part is left to send");
+            check(!list.TryGetEnd(name, "hostB", out _), "another host gets nothing");
+            list.Remove(name, "hostA");
+            check(!new SharedLogList(listPath).Names.Any(), "a log that arrived is off the list");
 
             client.Client.Disconnect();
             server.Stop();

@@ -117,7 +117,7 @@ Every game start writes a file to `BepInEx/MultipleHornets-logs/` (the last 10 a
 the files of all players of that session are what is needed to find out why.
 
 A player who joins can tick *Share logs with host* in the `F5` menu (off by default). Their log then goes to the host at
-every bench and on exit to menu, into `BepInEx/MultipleHornets-logs/from-<player name>/` (the last 10 are kept).
+every bench and on exit to menu (after a crash, the rest follows the next time they join the same host), into `BepInEx/MultipleHornets-logs/from-<player name>/` (the last 10 are kept).
 
 ## Known limitations
 

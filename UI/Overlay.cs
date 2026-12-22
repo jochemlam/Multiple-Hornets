@@ -325,7 +325,7 @@ internal sealed class Overlay : MonoBehaviour
         GUILayout.Space(10f);
         GUILayout.Label("Logs", styles.Header);
         ModConfig.ShareLogs = GUILayout.Toggle(ModConfig.ShareLogs, " Share logs with host", styles.Toggle);
-        GUILayout.Label("When you join a game, your session log goes to the host at every bench and on exit to menu. It contains your name, Steam ID and what happened in the game.", styles.Hint);
+        GUILayout.Label("When you join a game, your session log goes to the host at every bench and on exit to menu, and after a crash the next time you join. It contains your name, Steam ID and what happened in the game.", styles.Hint);
 
         GUILayout.Space(10f);
         GUILayout.Label($"{ModConfig.MenuKey}: close menu   {ModConfig.ChatKey}: chat", styles.Hint);
