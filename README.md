@@ -70,7 +70,9 @@ These existed in our earlier fork of Silksong Co-op (MIT) and were rebuilt on to
 
 - **Revive everywhere:** dying while a teammate is in the same room puts you in a cocoon outside fights too.
 - **Parkour is personal:** bounce pods, bounce blooms, balloons and crumbling or collapsing platforms only react to the
-  player who uses them, so nobody breaks a platform for the other.
+  player who uses them, so nobody breaks a platform for the other. The same goes for enemies that are there to bounce on
+  and come back by themselves (Wingmould, Mnemonid, Mnemonord, Driftlin, Cogwork Underfly, ...): everybody has their own,
+  with single-player HP.
 - **Invite Steam friends** button in the F5 menu, and a status line for the Steam lobby.
 - **Controller support** for giving up while waiting at a fight: hold `R3` (the prompt shows the button you use).
 - **Bosses that talk first** (Last Judge): the boss only comes in once every player finished the conversation.

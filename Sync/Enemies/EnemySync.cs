@@ -667,9 +667,9 @@ internal static class EnemySync
 
     private static void Register(HealthManager health)
     {
-        if (!TryComputeId(health, out var id, out var path) || Entities.ContainsKey(id))
+        if (ParkourEnemies.Contains(health) || !TryComputeId(health, out var id, out var path) || Entities.ContainsKey(id))
         {
-            // Spawned at runtime or ambiguous: such enemies run locally for each player.
+            // Personal, spawned at runtime or ambiguous: such enemies run locally for each player.
             Ignored.Add(health);
             return;
         }
