@@ -28,6 +28,7 @@ internal static class GiftSync
     private static CollectableItemPickup? _pickup;
     private static PersistentBoolItem? _fsmSource;
     private static bool _paidForByCollector;
+    private static bool _lootingCorpse;
     private static ShopItem? _shop;
     private static bool _catchUp;
     private static int _counter;
@@ -60,6 +61,10 @@ internal static class GiftSync
         _fsmSource = null;
         _paidForByCollector = false;
     }
+
+    public static void OnCorpseLootStart() => _lootingCorpse = true;
+
+    public static void OnCorpseLootEnd() => _lootingCorpse = false;
 
     public static void OnShopStart(ShopItem shop)
     {
@@ -116,6 +121,9 @@ internal static class GiftSync
     {
         // A delivery belongs to the wish of whoever carries it, and those stay personal too.
         if (_paidForByCollector || item is DeliveryQuestItem) return null;
+
+        // The body lies in every game and everyone searches their own, sharing it as well counts one enemy twice.
+        if (_lootingCorpse) return item.IsUnique ? WorldKeys.GiftUnique + item.name : null;
 
         if (_fsmSource) return PersistentKey(_fsmSource!);
 
@@ -235,6 +243,14 @@ internal static class FsmCollectPatch
     }
 
     private static void Finalizer() => GiftSync.OnFsmCollectEnd();
+}
+
+[HarmonyPatch(typeof(CorpseItems), "DoPickupItems")]
+internal static class CorpseLootPatch
+{
+    private static void Prefix() => GiftSync.OnCorpseLootStart();
+
+    private static void Finalizer() => GiftSync.OnCorpseLootEnd();
 }
 
 [HarmonyPatch(typeof(ShopItem), nameof(ShopItem.SetPurchased))]

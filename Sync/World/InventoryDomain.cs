@@ -130,7 +130,7 @@ internal sealed class InventoryDomain : IWorldDomain
 
     /// <summary>
     /// The player who turned the wish in used up its items; do the same here, but only when the items are all
-    /// there so nothing goes negative.
+    /// there so nothing goes negative. A donation takes nothing here: whoever turned the wish in paid it.
     /// </summary>
     private static void ConsumeTargetsIfPossible(FullQuestBase quest)
     {
@@ -139,6 +139,7 @@ internal sealed class InventoryDomain : IWorldDomain
         foreach (var target in quest.Targets)
         {
             if (!target.Counter || !target.Counter.CanConsume) continue;
+            if (target.Counter is QuestTargetCurrency) return;
             if (target.Counter is CollectableItem item && item.CollectedAmount < target.Count) return;
         }
 

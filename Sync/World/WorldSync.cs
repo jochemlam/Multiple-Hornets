@@ -321,6 +321,9 @@ internal static class WorldSync
         // Live gifts that arrived while no save was loaded cannot be applied to anything anymore.
         Pending.Clear();
 
+        // Older versions charged every player for a teammate's donation, shards could end up below zero in the save.
+        if (PlayerData.instance.ShellShards < 0) PlayerData.instance.ShellShards = 0;
+
         var world = new List<(ushort Source, WorldEntry Entry)>(Mirror.Count);
         foreach (var entry in Mirror.Values) world.Add((0, entry));
 
