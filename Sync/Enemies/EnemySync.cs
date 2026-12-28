@@ -829,7 +829,10 @@ internal static class EnemySync
 
     private static void OwnerUpdate(Entity entity)
     {
-        if (!_audience || entity.Health.isDead) return;
+        if (entity.Health.isDead) return;
+
+        entity.ReturnToWater();
+        if (!_audience) return;
 
         entity.WakeForgottenCrow();
 
@@ -935,6 +938,7 @@ internal static class EnemySync
         {
             if (entity.IsPuppet || !entity.IsValid || entity.Health.isDead) continue;
             if (now - entity.LastOwnerChange < OwnerChangeCooldown || now - entity.LastLocalEngage < EngageTimeout) continue;
+            if (entity.IsEntering) continue;
 
             var keepRange = entity.IsBossLike ? BossKeepRange : KeepRange;
             var claimRange = entity.IsBossLike ? BossClaimRange : ClaimRange;
@@ -1094,7 +1098,7 @@ internal static class EnemySync
         // We keep enemies we are fighting. Otherwise the closer player gets it, which also stops two idle players
         // standing near the same enemy from passing it back and forth.
         var now = Time.realtimeSinceStartup;
-        if (now - entity.LastLocalEngage < EngageTimeout || now - entity.LastOwnerChange < OwnerChangeCooldown) return;
+        if (now - entity.LastLocalEngage < EngageTimeout || now - entity.LastOwnerChange < OwnerChangeCooldown || entity.IsEntering) return;
 
         // A running boss stays with its owner while the owner is still fighting: every change restarts its state, and
         // Trobbio (18 changes in one fight) vanished into the stage for a moment each time.

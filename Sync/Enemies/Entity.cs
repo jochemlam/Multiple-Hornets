@@ -274,6 +274,50 @@ internal sealed class Entity
         }
     }
 
+    private const string ArenaEnemyVariable = "Battler", FallState = "Hop Fall", DiveState = "Splash In";
+    private const float FallPatience = 4f;
+    private static readonly HashSet<string> EntranceStates = new() { "Water Exit", "Water Exit Low", "Water Exit Q", "Fly In" };
+
+    /// <summary>
+    /// The enemies of Bilewater jump out of the water or fly in without touching walls. A new owner starts that state over
+    /// from where they are, so a second jump took one through the ceiling and its arena waited for it for good.
+    /// </summary>
+    public bool IsEntering
+    {
+        get
+        {
+            if (!Name.StartsWith("Swamp M")) return false;
+
+            foreach (var binding in Fsms)
+            {
+                if (binding.IsRunning && EntranceStates.Contains(binding.Fsm.ActiveStateName)) return true;
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// An owner who goes down or leaves still hands over in the middle of a jump. Whoever keeps falling lies on top of the
+    /// ceiling: diving is how it gets back to the water, and it comes up again from there.
+    /// </summary>
+    public void ReturnToWater()
+    {
+        if (!Name.StartsWith("Swamp Muckman")) return;
+
+        foreach (var binding in Fsms)
+        {
+            if (!binding.IsRunning || binding.Fsm.ActiveStateName != FallState || binding.Fsm.ActiveState.StateTime < FallPatience) continue;
+            if (binding.Fsm.Variables.FindFsmBool(ArenaEnemyVariable) is not { Value: true }) continue;
+
+            var dive = binding.Fsm.GetState(DiveState);
+            if (dive == null) continue;
+
+            Log.Debug($"Enemy {Name} is stuck at {(Vector2)Transform.position}, back to the water");
+            EnemySync.ForceSwitchState(binding.Fsm, dive);
+        }
+    }
+
     /// <summary>The owner reported this enemy dead while it could not die here yet (e.g. it was inactive).</summary>
     public bool PendingDeath { get; set; }
 
