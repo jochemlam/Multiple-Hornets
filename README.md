@@ -73,8 +73,9 @@ These existed in our earlier fork of Silksong Co-op (MIT) and were rebuilt on to
   player who uses them, so nobody breaks a platform for the other. The same goes for enemies that are there to bounce on
   and come back by themselves (Wingmould, Mnemonid, Mnemonord, Driftlin, Cogwork Underfly, Bilewater's floaters, ...): everybody has their own,
   with single-player HP.
-- **Your own loot and money:** what you take from a dead enemy counts for you only, and a wish that costs rosaries or
-  shards is paid by whoever turns it in.
+- **Wishes are done together:** what a wish asks to collect counts for everybody, whoever picks it up, once per find:
+  the same body or drop is then gone in the other games too. Turning a wish in uses its items up for everybody, and
+  rosaries or shards for it are paid once, by whoever turns it in. Other enemy drops are everybody's own.
 - **Follow to Act 3:** when a teammate reaches Act 3 the others are asked (`F5`) and decide themselves when to follow.
 - **Open choices stay on screen**, such as a save that does not take part in the shared playthrough yet.
 - **Invite Steam friends** button in the F5 menu, and a status line for the Steam lobby.
