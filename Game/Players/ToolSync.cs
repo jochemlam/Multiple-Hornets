@@ -42,7 +42,7 @@ internal static class ToolSync
     private static readonly NetDataWriter Body = new();
 
     private static HeroController? _hero;
-    private static readonly List<(GameObject Obj, string Path)> Attached = new();
+    private static readonly List<(GameObject Obj, string Path, VisualPart[] Parts)> Attached = new();
     private static float _attachedAt;
 
     private static ushort _nextId;
@@ -115,7 +115,8 @@ internal static class ToolSync
         if (spawned.transform.parent || Own.Count >= MaxTracked) return false;
         if (spawned.GetComponentInChildren<HealthManager>(true)) return false;
 
-        Track(prefab, spawned, prefab.name, false);
+        var template = VisualTemplate.Of(prefab);
+        if (template.IsVisible) Track(spawned, prefab.name, false, template.Resolve(spawned));
         return true;
     }
 
@@ -143,14 +144,8 @@ internal static class ToolSync
         return null;
     }
 
-    private static void Track(GameObject template, GameObject obj, string name, bool attached)
-    {
-        var parts = VisualTemplate.Of(template);
-        if (!parts.IsVisible) return;
-
-        var tracked = new Tracked(++_nextId, obj, name, attached, parts.Resolve(obj));
-        Own[obj] = tracked;
-    }
+    private static void Track(GameObject obj, string name, bool attached, VisualPart[] parts) =>
+        Own[obj] = new Tracked(++_nextId, obj, name, attached, parts);
 
     /// <summary>
     /// Runs after the game moved and animated everything. A new tool is announced here and not when it is spawned: its
@@ -311,12 +306,10 @@ internal static class ToolSync
             FindAttached(hero!);
         }
 
-        foreach (var (obj, path) in Attached)
+        foreach (var (obj, path, parts) in Attached)
         {
             if (!obj || !obj.activeInHierarchy || Own.ContainsKey(obj) || Own.Count >= MaxTracked) continue;
-
-            var parts = VisualTemplate.Of(obj).Resolve(obj);
-            if (Array.Exists(parts, p => p.IsShowing)) Track(obj, obj, path, true);
+            if (Array.Exists(parts, p => p.IsShowing)) Track(obj, path, true, parts);
         }
     }
 
@@ -352,9 +345,11 @@ internal static class ToolSync
         {
             var nested = false;
             for (var p = t.parent; p && !nested; p = p.parent) nested = found.Contains(p);
-            if (nested || !VisualTemplate.Of(t.gameObject).IsVisible) continue;
-            if (Array.Exists(VisualTemplate.Of(t.gameObject).Resolve(t.gameObject), p => p.IsShowing)) continue;
-            Attached.Add((t.gameObject, PathBelow(hero.transform, t)));
+            var template = VisualTemplate.Of(t.gameObject);
+            if (nested || !template.IsVisible) continue;
+
+            var parts = template.Resolve(t.gameObject);
+            if (!Array.Exists(parts, p => p.IsShowing)) Attached.Add((t.gameObject, PathBelow(hero.transform, t), parts));
         }
 
         Log.Debug($"Tools on Hornet herself: {string.Join(", ", Attached.ConvertAll(a => a.Path))}");
