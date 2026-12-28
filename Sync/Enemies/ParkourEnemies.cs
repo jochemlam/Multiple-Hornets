@@ -21,6 +21,7 @@ internal static class ParkourEnemies
         "Understore Automaton", // Cogwork Underfly ("Understore Automaton EX" fights in arenas and stays shared)
         "Bone Goomba Bounce Fly", // the climb out of the Abyss, Weavenest
         "Spike Lazy Flyer", // the climb through the destroyed Cradle
+        "Swamp Drifter", // Bilewater's floaters: one hit and they never come back
         "Clam Air", "Clam Ground", // Sea of Sorrow, their updraft carries the hero
     };
 

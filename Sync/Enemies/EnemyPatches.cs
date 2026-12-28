@@ -143,6 +143,24 @@ internal static class HealthTakeDamagePatch
     }
 }
 
+/// <summary>A strike an untouchable puppet refused, some bosses react to that.</summary>
+[HarmonyPatch(typeof(HealthManager), "Invincible")]
+internal static class HealthInvinciblePatch
+{
+    private static void Postfix(HealthManager __instance, HitInstance hitInstance)
+    {
+        try
+        {
+            if (RemoteHit.Active || !HealthTakeDamagePatch.IsFromLocalHero(hitInstance)) return;
+            if (EnemySync.GetEntity(__instance) is { IsPuppet: true } entity) EnemySync.OnPuppetBlocked(entity, hitInstance);
+        }
+        catch (Exception e)
+        {
+            Log.Exception("HealthInvinciblePatch", e);
+        }
+    }
+}
+
 /// <summary>Damage over time from tools (poison, lightning) arrives here instead of TakeDamage.</summary>
 [HarmonyPatch(typeof(HealthManager), nameof(HealthManager.ApplyExtraDamage), typeof(HitInstance))]
 internal static class HealthExtraDamagePatch

@@ -191,7 +191,7 @@ internal static class EnemySync
 
             // Facing someone means our hero here and the owner's hero there. The owner's facing is applied every
             // frame, so these would see a wrong side forever and restart their turn animation each time.
-            if (!action.Enabled || action.GetType().Name.StartsWith("Face") ||
+            if (!action.Enabled || (action.GetType().Name.StartsWith("Face") && !TurnsProjectile(action, state.Fsm)) ||
                 PuppetActionFilter.IsPersonal(action, state.Fsm, TakingOver))
             {
                 action.Finished = true;
@@ -233,6 +233,22 @@ internal static class EnemySync
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Pointing a thrown object along its flight looks at no hero, and nobody sends that object's rotation: without
+    /// this Phantom's needle flew sideways for whoever did not own him.
+    /// </summary>
+    private static bool TurnsProjectile(FsmStateAction action, Fsm fsm)
+    {
+        var turned = action switch
+        {
+            FaceAngle face => face.gameObject,
+            FaceAngleV2 face => face.gameObject,
+            _ => null,
+        };
+
+        return turned != null && fsm.GetOwnerDefaultTarget(turned) != fsm.GameObject;
     }
 
     /// <summary>The FSM that refused a transition last, to see whether the action running now wanted one.</summary>
@@ -285,6 +301,12 @@ internal static class EnemySync
         var fsmEvent = transition?.FsmEvent;
         if (fsmEvent == null || !FsmBindings.TryGetValue(fsm, out var binding)) return;
 
+        if (binding.Entity.Name == Entity.PhantomName && fsmEvent.Name == ParryEvent && fsm.ActiveStateName == ParryState)
+        {
+            SendHit(binding.Entity, 0, new HitInstance(), 0f, RemoteHit.FlagParried);
+            return;
+        }
+
         var now = Time.realtimeSinceStartup;
         var sender = Fsm.EventData.SentByFsm;
         if (fsmEvent == FsmEvent.Finished || sender == fsm)
@@ -328,12 +350,13 @@ internal static class EnemySync
 
         Log.Debug($"Enemy {binding.Entity.Name} -> {fsm.Name}/{state.Name} (hp {binding.Entity.Health.hp})");
         NetDataWriter body;
-        if (binding.Aim != null)
+        for (var i = 0; i < binding.Aims.Length; i++)
         {
             // Before the state: the one that picked it is over by now, and this one moves there.
             body = BeginEvent(EventAim, binding.Entity);
             body.Put((byte)binding.Index);
-            body.Put(binding.Aim.Value);
+            body.Put((byte)i);
+            body.Put(binding.Aims[i].Value);
         }
 
         body = BeginEvent(EventState, binding.Entity);
@@ -364,14 +387,38 @@ internal static class EnemySync
     {
         entity.LastLocalEngage = Time.realtimeSinceStartup;
 
-        var hero = HeroController.SilentInstance;
-        var heroPosition = hero ? (Vector2)hero.transform.position : (Vector2)entity.Transform.position;
         var direction = extraDamage ? 0f : hit.GetActualDirection(entity.Health.transform, HitInstance.TargetType.Regular);
 
         byte flags = 0;
         if (hit.IgnoreInvulnerable) flags |= RemoteHit.FlagIgnoreInvulnerable;
         if (hit.IsNailTag) flags |= RemoteHit.FlagNailTag;
         if (extraDamage) flags |= RemoteHit.FlagExtraDamage;
+
+        SendHit(entity, damage, hit, direction, flags);
+    }
+
+    /// <summary>
+    /// Phantom answers a strike into his guard, and his last one can only be ended that way. He refuses that strike
+    /// without damage, so it never reached his owner and only the owner could finish him.
+    /// </summary>
+    public static void OnPuppetBlocked(Entity entity, HitInstance hit)
+    {
+        var now = Time.realtimeSinceStartup;
+        if (entity.Name != Entity.PhantomName || now - _blockedSentAt < BlockedInterval) return;
+
+        _blockedSentAt = now;
+        SendHit(entity, 0, hit, 0f, RemoteHit.FlagBlocked);
+    }
+
+    private const string ParryEvent = "PARRY";
+    private const string ParryState = "Parry Ready";
+    private const float BlockedInterval = 0.3f;
+    private static float _blockedSentAt = -100f;
+
+    private static void SendHit(Entity entity, int damage, HitInstance hit, float direction, byte flags)
+    {
+        var hero = HeroController.SilentInstance;
+        var heroPosition = hero ? (Vector2)hero.transform.position : (Vector2)entity.Transform.position;
 
         var writer = GameClient.Begin(Msg.EntityHit);
         writer.Put(_scene);
@@ -784,6 +831,8 @@ internal static class EnemySync
     {
         if (!_audience || entity.Health.isDead) return;
 
+        entity.WakeForgottenCrow();
+
         // Animation starts are sent as they happen; this repairs puppets that started late or missed one.
         var now = Time.realtimeSinceStartup;
         if (now - entity.LastAnimSync > AnimSyncInterval && entity.GameObject.activeInHierarchy)
@@ -1090,6 +1139,22 @@ internal static class EnemySync
             return;
         }
 
+        if ((flags & (RemoteHit.FlagBlocked | RemoteHit.FlagParried)) != 0)
+        {
+            var parried = (flags & RemoteHit.FlagParried) != 0;
+            Log.Debug($"{entity.Name} {(parried ? "parried" : "blocked a hit")} by {attacker}");
+            if (!parried) FSMUtility.SendEventToGameObject(entity.GameObject, "BLOCKED HIT");
+            else
+            {
+                foreach (var binding in entity.Fsms)
+                {
+                    if (binding.IsRunning && binding.Fsm.ActiveStateName == ParryState) binding.Fsm.Event(ParryEvent);
+                }
+            }
+
+            return;
+        }
+
         Log.Debug($"Hit on {entity.Name} by {attacker} for {damage}, hp {entity.Health.hp}");
         entity.LastRemoteHitter = attacker;
         entity.LastRemoteHitTime = Time.realtimeSinceStartup;
@@ -1189,8 +1254,9 @@ internal static class EnemySync
                 case EventAim:
                 {
                     var fsm = reader.GetByte();
+                    var index = reader.GetByte();
                     var aim = reader.GetFloat();
-                    if (entity != null && fsm < entity.Fsms.Count && entity.Fsms[fsm].Aim is { } target) target.Value = aim;
+                    if (entity != null && fsm < entity.Fsms.Count && index < entity.Fsms[fsm].Aims.Length) entity.Fsms[fsm].Aims[index].Value = aim;
                     break;
                 }
                 case EventAnim:

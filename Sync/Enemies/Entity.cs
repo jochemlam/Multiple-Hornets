@@ -34,10 +34,36 @@ internal sealed class FsmBinding
     public Fsm Fsm { get; }
 
     /// <summary>Where the attack lands, when the FSM picks that itself around its own hero or at random.</summary>
-    public FsmFloat? Aim { get; set; }
+    public FsmFloat[] Aims { get; set; } = System.Array.Empty<FsmFloat>();
 
     /// <summary>State the owner is in, applied as soon as this FSM is running.</summary>
     public int DesiredState { get; set; } = -1;
+
+    /// <summary>What the owner's FSM remembers (phase, counters), applied together with <see cref="DesiredState"/>.</summary>
+    public float[] DesiredMemory { get; set; } = System.Array.Empty<float>();
+
+    public float[] ReadMemory()
+    {
+        var variables = Fsm.Variables;
+        return variables.BoolVariables.Select(v => v.Value ? 1f : 0f)
+            .Concat(variables.IntVariables.Select(v => (float)v.Value))
+            .Concat(variables.FloatVariables.Select(v => v.Value)).ToArray();
+    }
+
+    public void ApplyMemory()
+    {
+        var memory = DesiredMemory;
+        if (memory.Length == 0) return;
+
+        DesiredMemory = System.Array.Empty<float>();
+        var variables = Fsm.Variables;
+        if (memory.Length != variables.BoolVariables.Length + variables.IntVariables.Length + variables.FloatVariables.Length) return;
+
+        var next = 0;
+        foreach (var variable in variables.BoolVariables) variable.Value = memory[next++] > 0f;
+        foreach (var variable in variables.IntVariables) variable.Value = (int)memory[next++];
+        foreach (var variable in variables.FloatVariables) variable.Value = memory[next++];
+    }
 
     public bool IsRunning => Component && Component.enabled && Component.gameObject.activeInHierarchy && Fsm.Started &&
                              Fsm.ActiveState != null;
@@ -91,6 +117,9 @@ internal struct EntitySnapshot
     public short[] States;
     public string[] Clips;
 
+    /// <summary>Per FSM what a boss remembers, empty for other enemies.</summary>
+    public float[][] Memories;
+
     public static EntitySnapshot Read(NetDataReader reader)
     {
         var snapshot = new EntitySnapshot
@@ -111,6 +140,9 @@ internal struct EntitySnapshot
         var clips = reader.GetByte();
         snapshot.Clips = new string[clips];
         for (var i = 0; i < clips; i++) snapshot.Clips[i] = reader.GetSafeString(128);
+
+        snapshot.Memories = new float[reader.GetByte()][];
+        for (var i = 0; i < snapshot.Memories.Length; i++) snapshot.Memories[i] = reader.GetFloatArray();
         return snapshot;
     }
 }
@@ -122,6 +154,9 @@ internal struct EntitySnapshot
 /// </summary>
 internal sealed class Entity
 {
+    /// <summary>The boss of the Exhaust Organ.</summary>
+    public const string PhantomName = "Phantom";
+
     private const int MaxDeathAttempts = 3;
     private const float DeathCleanupTime = 2f;
     private const float DeathCleanupTimeNoEffects = 15f;
@@ -167,6 +202,7 @@ internal sealed class Entity
         Health = health;
         GameObject = health.gameObject;
         Name = GameObject.name;
+        _fullHp = health.hp;
         Transform = FindBody(health);
         Body = Transform.GetComponent<Rigidbody2D>();
         Sprite = Transform.GetComponent<tk2dBaseSprite>();
@@ -213,6 +249,27 @@ internal sealed class Entity
 
     public bool IsValid => GameObject && Health;
 
+    private const string CrowRoost = "Battle Roost", CrowCall = "CROW CALL";
+    private const float CrowPatience = 5f;
+    private readonly int _fullHp;
+
+    /// <summary>
+    /// Crow Court: a crow on its perch waits for one call. If that call came while the crow changed hands it sat there for
+    /// good, and the court never went on. Only one that was hit already, the others may still have to wait their turn.
+    /// </summary>
+    public void WakeForgottenCrow()
+    {
+        if (!Name.StartsWith("Crow") || Health.hp >= _fullHp) return;
+
+        foreach (var binding in Fsms)
+        {
+            if (!binding.IsRunning || binding.Fsm.ActiveStateName != CrowRoost || binding.Fsm.ActiveState.StateTime < CrowPatience) continue;
+
+            Log.Debug($"Enemy {Name} missed its call");
+            binding.Fsm.Event(CrowCall);
+        }
+    }
+
     /// <summary>The owner reported this enemy dead while it could not die here yet (e.g. it was inactive).</summary>
     public bool PendingDeath { get; set; }
 
@@ -253,6 +310,17 @@ internal sealed class Entity
             entity.Fsms.Add(new FsmBinding(entity, entity.Fsms.Count, fsm));
         }
 
+        // His needle flies along this angle and his fog rises at this spot. Every game aimed at its own hero, so the
+        // needle went one way for the other player and the boss dashed after it another way.
+        if (entity.Name == PhantomName)
+        {
+            foreach (var binding in entity.Fsms)
+            {
+                var variables = binding.Component.FsmVariables;
+                if (binding.Fsm.Name == "Control") binding.Aims = new[] { variables.FindFsmFloat("Angle"), variables.FindFsmFloat("Tele X") };
+            }
+        }
+
         if (entity.Name == "Conductor Boss") entity.AddSpears();
         if (entity.Name == "Blue Angel") entity.AddPlatformControl();
 
@@ -277,7 +345,7 @@ internal sealed class Entity
         foreach (var spear in folder!.Cast<Transform>().OrderBy(child => child.name, StringComparer.Ordinal))
         {
             var fsm = spear.GetComponent<PlayMakerFSM>();
-            if (fsm && fsm.Fsm != null) Fsms.Add(new FsmBinding(this, Fsms.Count, fsm) { Aim = fsm.FsmVariables.FindFsmFloat("Attack X") });
+            if (fsm && fsm.Fsm != null) Fsms.Add(new FsmBinding(this, Fsms.Count, fsm) { Aims = new[] { fsm.FsmVariables.FindFsmFloat("Attack X") } });
         }
     }
 
@@ -529,6 +597,7 @@ internal sealed class Entity
 
         binding.DesiredState = -1;
         binding.OwnDecisionState = null;
+        binding.ApplyMemory();
         var target = states[stateIndex];
         if (!reenter && binding.Fsm.ActiveState == target) return;
 
@@ -750,6 +819,9 @@ internal sealed class Entity
         _remoteRotationY = snapshot.RotationY;
         _remoteFlipX = snapshot.FlipX;
 
+        // Somebody who comes in later never saw how the boss got here, and would start its first phase over on taking it.
+        for (var i = 0; i < snapshot.Memories.Length && i < Fsms.Count; i++) Fsms[i].DesiredMemory = snapshot.Memories[i];
+
         for (var i = 0; i < snapshot.States.Length && i < Fsms.Count; i++)
         {
             if (snapshot.States[i] >= 0) ForceState(i, snapshot.States[i], reenter: false);
@@ -785,6 +857,10 @@ internal sealed class Entity
             var clip = Animators[i] ? Animators[i].CurrentClip : null;
             writer.Put(clip != null && Animators[i].Playing ? clip.name : "");
         }
+
+        var remembering = IsBossLike ? Mathf.Min(Fsms.Count, 255) : 0;
+        writer.Put((byte)remembering);
+        for (var i = 0; i < remembering; i++) writer.PutArray(Fsms[i].ReadMemory());
     }
 
     /// <summary>Puppet work that has to happen every frame before rendering.</summary>

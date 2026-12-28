@@ -15,6 +15,8 @@ internal static class RemoteHit
     public const byte FlagIgnoreInvulnerable = 1;
     public const byte FlagNailTag = 2;
     public const byte FlagExtraDamage = 4;
+    public const byte FlagBlocked = 8;
+    public const byte FlagParried = 16;
 
     private static GameObject? _source;
 
