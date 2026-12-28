@@ -388,7 +388,8 @@ internal static class VisualCopy
     private static readonly HashSet<string> Missing = new();
 
     /// <summary>
-    /// A copy without anything that could act on this game: no scripts, no colliders, no physics. It is not active yet.
+    /// A copy without anything that could act on this game: no scripts, no colliders, no physics. Which of its
+    /// parts are active is up to the caller.
     /// </summary>
     public static GameObject Create(GameObject source, string name)
     {
@@ -424,14 +425,38 @@ internal static class VisualCopy
             foreach (var body in copy.GetComponentsInChildren<Rigidbody2D>(true)) Object.DestroyImmediate(body);
             foreach (var animator in copy.GetComponentsInChildren<Animator>(true)) animator.fireEvents = false;
 
-            copy.SetActive(false);
             copy.transform.SetParent(null, false);
+            Wake(copy);
             return copy;
         }
         finally
         {
             Object.Destroy(holder);
         }
+    }
+
+    /// <summary>
+    /// The game's sprites cannot be changed before they were active once. Switching everything on for a moment, with
+    /// particles and sounds held back, makes all of them ready.
+    /// </summary>
+    private static void Wake(GameObject copy)
+    {
+        var particles = Array.FindAll(copy.GetComponentsInChildren<ParticleSystem>(true), p => p.main.playOnAwake);
+        var sounds = Array.FindAll(copy.GetComponentsInChildren<AudioSource>(true), a => a.playOnAwake);
+        SetPlayOnAwake(particles, sounds, false);
+        foreach (var t in copy.GetComponentsInChildren<Transform>(true)) t.gameObject.SetActive(true);
+        SetPlayOnAwake(particles, sounds, true);
+    }
+
+    private static void SetPlayOnAwake(ParticleSystem[] particles, AudioSource[] sounds, bool value)
+    {
+        foreach (var p in particles)
+        {
+            var main = p.main;
+            main.playOnAwake = value;
+        }
+
+        foreach (var sound in sounds) sound.playOnAwake = value;
     }
 
     private static readonly Dictionary<Type, Type[]> Requirements = new();
