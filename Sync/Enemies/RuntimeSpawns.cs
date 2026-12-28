@@ -142,12 +142,20 @@ internal static class PoolSpawnPatch
 
     private static void Prefix() => _depth++;
 
-    private static void Postfix(GameObject __result)
+    private static void Postfix(GameObject prefab, GameObject __result)
     {
         var action = RuntimeSpawns.Current;
+        var isTool = false;
+        if (_depth == 1 && __result)
+        {
+            try { isTool = Game.Players.ToolSync.OnSpawned(prefab, __result, action); }
+            catch (Exception e) { Log.Exception("ToolSync.OnSpawned", e); }
+        }
+
         if (_depth != 1 || action == null || !__result || action is CreateObject) return;
         try { RuntimeSpawns.OnSpawned(action, __result); }
         catch (Exception e) { Log.Exception("RuntimeSpawns.Pool", e); }
+        if (isTool) return;
         try { Game.Players.HeroSpawnMirror.OnSpawned(action, __result); }
         catch (Exception e) { Log.Exception("HeroSpawnMirror.OnSpawned", e); }
     }

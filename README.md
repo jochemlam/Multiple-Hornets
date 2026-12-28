@@ -64,10 +64,12 @@ These existed in our earlier fork of Silksong Co-op (MIT) and were rebuilt on to
 - **"I'm stuck" button** (F5) and a watchdog that gives Hornet back control when a menu or a bench got stuck.
 - **Testing tools for the host** (host setting): send everybody to a boss, respawn it, everyone to a bench, unstuck the
   others.
-- **Thrown tools and silk skills** (Silk Spear, ...) are shown to the others as harmless copies.
+- **Silk skills** (Silk Spear, ...) are shown to the others as harmless copies.
 
 ### New in this fork
 
+- **Tools of the others**: pins, traps, bombs, the flying cogwork critters and everything else are shown where they really
+  are, with their animation and sounds, in the cloak color of the player who used them. They cannot touch you.
 - **Revive everywhere:** dying while a teammate is in the same room puts you in a cocoon outside fights too.
 - **Parkour is personal:** bounce pods, bounce blooms, balloons and crumbling or collapsing platforms only react to the
   player who uses them, so nobody breaks a platform for the other. The same goes for enemies that are there to bounce on
