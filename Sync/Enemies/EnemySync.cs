@@ -878,7 +878,10 @@ internal static class EnemySync
                           Mathf.Abs(Mathf.DeltaAngle(rotation, entity.LastSentRotation)) > 0.5f ||
                           Mathf.Abs(Mathf.DeltaAngle(rotationY, entity.LastSentRotationY)) > 0.5f ||
                           now - entity.LastTransformSend > TransformRefresh;
-            if (!changed) continue;
+            // One more after the last move: the others continue the last movement they know of, and without it a boss that
+            // stopped after a dash stood several steps too far for them, up to a second long.
+            if (!changed && !entity.Moving) continue;
+            entity.Moving = changed;
 
             entity.LastSentPosition = position;
             entity.LastSentScaleX = scaleX;
@@ -1096,6 +1099,8 @@ internal static class EnemySync
         // A running boss stays with its owner while the owner is still fighting: every change restarts its state, and
         // Trobbio (18 changes in one fight) vanished into the stage for a moment each time.
         var self = HeroController.SilentInstance;
+        // His end holds the hero of whoever owns him, and only that copy lets go again (Phantom: the skill he leaves).
+        if (entity.IsBossLike && entity.Health.hp <= 0 && self && self!.controlReqlinquished) return;
         // A beaten one that is still there goes to whoever talks to it, unless somebody already does.
         var beaten = entity.Health.hp <= 0 && !World.DialogueMirror.InConversation;
         if (!beaten && entity.IsBossLike && World.FightGate.IsFightRunning && self && !self!.cState.dead && !World.Cocoon.IsDown) return;

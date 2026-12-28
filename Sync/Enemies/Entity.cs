@@ -295,6 +295,7 @@ internal sealed class Entity
     public float LastSentRotation { get; set; }
     public float LastSentRotationY { get; set; }
     public float LastTransformSend { get; set; } = -100f;
+    public bool Moving { get; set; }
     public bool LastSentFlipX { get; set; }
     public float LastAnimSync { get; set; }
 
