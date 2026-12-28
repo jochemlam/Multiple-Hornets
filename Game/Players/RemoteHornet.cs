@@ -22,6 +22,7 @@ internal sealed class RemoteHornet : MonoBehaviour
     private tk2dSprite _sprite = null!;
     private float _hurtTime = -100f;
     private bool _tinted;
+    private bool _isSilk;
     private bool _remoteVisible = true;
 
     public ushort PlayerId { get; private set; }
@@ -94,11 +95,17 @@ internal sealed class RemoteHornet : MonoBehaviour
         if (clip == null) return;
 
         _animator.Play(clip, startTime, fps);
+
+        // During this dash Hornet herself is the attack: a streak of white silk.
+        _isSilk = clipName is "Silk Charge" or "Silk Charge Zap" or "Silk Charge Recover" or "Silk Charge Recover Zap";
+        if (!_tinted) _sprite.color = NormalColor;
         HeroEffects.OnRemoteClip(this, clipName);
     }
 
     /// <summary>The red flash of a hit, then the blinking of the moment Hornet cannot be hurt again.</summary>
     public void FlashHurt() => _hurtTime = Time.time;
+
+    private Color NormalColor => _isSilk ? PlayerTint.Of(PlayerId) : Color.white;
 
     private void UpdateHurtTint()
     {
@@ -107,13 +114,13 @@ internal sealed class RemoteHornet : MonoBehaviour
         {
             if (!_tinted) return;
             _tinted = false;
-            _sprite.color = Color.white;
+            _sprite.color = NormalColor;
             return;
         }
 
         _tinted = true;
         if (age < HurtFlashDuration) _sprite.color = HurtColor;
-        else _sprite.color = (int)(age / HurtBlinkInterval) % 2 == 0 ? Color.white : HurtBlinkColor;
+        else _sprite.color = (int)(age / HurtBlinkInterval) % 2 == 0 ? NormalColor : HurtBlinkColor;
     }
 
     /// <summary>Forget old positions, used when the player changes rooms.</summary>

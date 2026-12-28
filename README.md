@@ -64,7 +64,8 @@ These existed in our earlier fork of Silksong Co-op (MIT) and were rebuilt on to
 - **"I'm stuck" button** (F5) and a watchdog that gives Hornet back control when a menu or a bench got stuck.
 - **Testing tools for the host** (host setting): send everybody to a boss, respawn it, everyone to a bench, unstuck the
   others.
-- **Silk skills** (Silk Spear, ...) are shown to the others as harmless copies.
+- **Silk skills** of the others are shown with their attack and sounds, in the cloak color of the player who uses them (red
+  for the original cloak). They are harmless copies: only the player who uses a skill hits with it.
 
 ### New in this fork
 

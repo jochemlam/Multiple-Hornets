@@ -13,7 +13,8 @@ using Object = UnityEngine.Object;
 namespace MultipleHornetsMod.Game.Players;
 
 /// <summary>
-/// Shows the tools of the other players: pins, traps, bombs, the flying cogwork critters and what they burst into.
+/// Shows the tools of the other players: pins, traps, bombs, the flying cogwork critters and what they burst into. Their
+/// silk skills are shown the same way, like the spear and the storm of silk.
 /// A tool only really exists in the game of the player who used it, where it flies, hits and breaks. That game tells the
 /// others where its objects are and what they look like, and they show copies in that player's color that can only be
 /// seen and heard. Nothing is sent while nobody else is in the room.
@@ -33,6 +34,9 @@ internal static class ToolSync
 
     private static readonly Dictionary<GameObject, Tracked> Own = new();
     private static readonly List<GameObject> Gone = new();
+
+    /// <summary>Objects of ours without anything to see, that only bring out the ones that matter.</summary>
+    private static readonly HashSet<GameObject> Spawners = new();
     private static readonly Dictionary<(ushort Player, ushort Id), Copy> Copies = new();
     private static readonly List<(ushort, ushort)> GoneCopies = new();
     private static readonly List<(double Due, ushort Player, Action Run)> Later = new();
@@ -42,6 +46,7 @@ internal static class ToolSync
     private static readonly NetDataWriter Body = new();
 
     private static HeroController? _hero;
+    private static PlayMakerFSM? _skills;
     private static readonly List<(GameObject Obj, string Path, VisualPart[] Parts)> Attached = new();
     private static float _attachedAt;
 
@@ -87,6 +92,7 @@ internal static class ToolSync
         {
             Clear(null);
             Own.Clear();
+            Spawners.Clear();
         };
     }
 
@@ -110,13 +116,21 @@ internal static class ToolSync
     {
         // A pooled object that comes back is a new one for the others.
         if (Own.TryGetValue(spawned, out var old)) End(old);
+        Spawners.Remove(spawned);
 
         if (!Session.IsConnected || !IsOurTool(action ?? Flinging)) return false;
-        if (spawned.transform.parent || Own.Count >= MaxTracked) return false;
+
+        // The flash of a skill lights up the whole screen, which only its player should see.
+        if (prefab.name == "White Flash R") return true;
+
+        // The blasts of a skill are spawned below Hornet, although they stand on their own.
+        var isSkill = _skills && action?.Fsm == _skills!.Fsm;
+        if ((spawned.transform.parent && !isSkill) || Own.Count >= MaxTracked) return false;
         if (spawned.GetComponentInChildren<HealthManager>(true)) return false;
 
         var template = VisualTemplate.Of(prefab);
         if (template.IsVisible) Track(spawned, prefab.name, false, template.Resolve(spawned));
+        else if (spawned.GetComponent<PlayMakerFSM>()) Spawners.Add(spawned);
         return true;
     }
 
@@ -128,9 +142,17 @@ internal static class ToolSync
         if (!owner) return false;
 
         var hero = HeroController.SilentInstance;
-        if (hero && owner == hero!.gameObject) return hero.toolEventTarget && action.Fsm == hero.toolEventTarget.Fsm;
-        return FindOwn(owner!.transform) != null;
+        if (hero && owner == hero!.gameObject)
+        {
+            return (hero.toolEventTarget && action.Fsm == hero.toolEventTarget.Fsm) ||
+                   (_skills && action.Fsm == _skills!.Fsm && IsUsingSkill(hero));
+        }
+
+        return Spawners.Contains(owner!) || FindOwn(owner!.transform) != null;
     }
+
+    /// <summary>The script of the silk skills also does taunts and fast travel, which are not meant here.</summary>
+    private static bool IsUsingSkill(HeroController hero) => hero.GetState("isUsingSilkSkill");
 
     /// <summary>The tool this object is a part of.</summary>
     private static Tracked? FindOwn(Transform t)
@@ -171,6 +193,7 @@ internal static class ToolSync
         // Runs right after PlayerSync told the others which room we are in.
         _scene = GameState.CurrentScene;
         Clear(null);
+        Spawners.Clear();
         MissingClips.Clear();
         if (_scene.Length == 0) return;
 
@@ -297,6 +320,7 @@ internal static class ToolSync
             _hero = hero;
             _attachedAt = Time.time + 2f;
             Attached.Clear();
+            _skills = Array.Find(hero!.GetComponents<PlayMakerFSM>(), f => f.FsmName == "Silk Specials");
         }
 
         if (_attachedAt > 0f)
@@ -341,6 +365,25 @@ internal static class ToolSync
             }
         }
 
+        // The skill script knows many more things than its attacks, but all of those are in one place.
+        if (hero.transform.Find("Special Attacks") is { } skills && skills)
+        {
+            foreach (Transform child in skills)
+            {
+                if (child.name.StartsWith("Super Jump", StringComparison.Ordinal)) continue;
+
+                // These two kinds are always on, the script switches what is below them.
+                if (child.name != "Silk Charge WallBonk" && !child.name.EndsWith("Offset Parent", StringComparison.Ordinal)) Add(child.gameObject);
+                else foreach (Transform effect in child) Add(effect.gameObject);
+            }
+        }
+
+        foreach (var name in new[] { "Silk Charge Particles", "Silk Charge Particles Zap", "Hornet_finger_blade_cast_silk" })
+        {
+            var effect = hero.transform.Find("Effects/" + name);
+            if (effect) Add(effect.gameObject);
+        }
+
         foreach (var t in found)
         {
             var nested = false;
@@ -365,22 +408,23 @@ internal static class ToolSync
     /// <summary>Called for every sound that is played once. The game plays the sounds of a tool right where it is.</summary>
     public static void OnSound(AudioSource source, AudioClip clip, float volume)
     {
-        if (_playing || Own.Count == 0 || !clip || !Session.IsConnected || !HasCompany) return;
+        if (_playing || !clip || !Session.IsConnected || !HasCompany) return;
 
         var at = source.transform.position;
-        foreach (var tracked in Own.Values)
-        {
-            if (!tracked.Obj || ((Vector2)(tracked.Obj.transform.position - at)).sqrMagnitude > SoundDistance * SoundDistance) continue;
+        var isOurs = _hero && IsNear(_hero!.gameObject, at) && IsUsingSkill(_hero);
+        foreach (var tracked in Own.Values) isOurs = isOurs || (tracked.Obj && IsNear(tracked.Obj, at));
+        if (!isOurs) return;
 
-            var writer = GameClient.Begin(Msg.ToolSound);
-            writer.Put(clip.name);
-            writer.Put(at);
-            writer.Put(source.volume * volume);
-            writer.Put(source.pitch);
-            Session.Client?.Send(writer, Protocol.ChannelControl, DeliveryMethod.ReliableOrdered);
-            return;
-        }
+        var writer = GameClient.Begin(Msg.ToolSound);
+        writer.Put(clip.name);
+        writer.Put(at);
+        writer.Put(source.volume * volume);
+        writer.Put(source.pitch);
+        Session.Client?.Send(writer, Protocol.ChannelControl, DeliveryMethod.ReliableOrdered);
     }
+
+    private static bool IsNear(GameObject obj, Vector3 place) =>
+        ((Vector2)(obj.transform.position - place)).sqrMagnitude <= SoundDistance * SoundDistance;
 
     // ---- The tools of the others -------------------------------------------------------------------------------------
 

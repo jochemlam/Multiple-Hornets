@@ -172,7 +172,7 @@ internal sealed class VisualPart
 
     /// <summary>True while a player looking at this part would see something.</summary>
     public bool IsShowing => Transform && Transform!.gameObject.activeInHierarchy &&
-                             (_particles ? _particles!.isEmitting : _renderer && _renderer!.enabled);
+                             (_particles ? IsEmitting(_particles!) : _renderer && _renderer!.enabled);
 
     /// <summary>
     /// Writes what changed since the last time, or everything. Returns false when there is nothing to tell. A part that
@@ -230,7 +230,7 @@ internal sealed class VisualPart
         var state = new State { Alpha = 255 };
         if (t.gameObject.activeSelf) state.Flags |= FlagActive;
         if (_renderer && _renderer!.enabled) state.Flags |= FlagShown;
-        if (_particles && _particles!.isEmitting) state.Flags |= FlagParticles;
+        if (_particles && IsEmitting(_particles!)) state.Flags |= FlagParticles;
         if (_audio && _audio!.loop && _audio.isPlaying) state.Flags |= FlagSound;
 
         if (_sprite)
@@ -311,8 +311,10 @@ internal sealed class VisualPart
         if (part._particles)
         {
             var emits = (flags & FlagParticles) != 0;
-            if (emits && !part._particles!.isEmitting) part._particles.Play(false);
-            else if (!emits && part._particles!.isEmitting) part._particles.Stop(false, ParticleSystemStopBehavior.StopEmitting);
+            var emission = part._particles!.emission;
+            emission.enabled = emits;
+            if (emits && !part._particles.isEmitting) part._particles.Play(false);
+            else if (!emits && part._particles.isEmitting) part._particles.Stop(false, ParticleSystemStopBehavior.StopEmitting);
         }
 
         if (part._audio && part._audio!.isActiveAndEnabled)
@@ -365,6 +367,9 @@ internal sealed class VisualPart
         }
     }
 
+    /// <summary>Some particles always run, and the game only opens and closes them.</summary>
+    private static bool IsEmitting(ParticleSystem particles) => particles.isEmitting && particles.emission.enabled;
+
     /// <summary>The object is over: what is still in the air may fade out, the rest disappears.</summary>
     public void Finish()
     {
@@ -413,6 +418,12 @@ internal static class VisualCopy
         {
             var copy = Object.Instantiate(source, holder.transform, false);
             copy.name = name;
+
+            // A glow over the whole screen is for the player who made it.
+            foreach (var glow in copy.GetComponentsInChildren<FollowCamera>(true))
+            {
+                if (glow && glow.gameObject != copy) Object.DestroyImmediate(glow.gameObject);
+            }
 
             // Some scripts need another one on the same object and can only go after it.
             for (var pass = 0; pass < 4; pass++)
