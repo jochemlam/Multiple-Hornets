@@ -134,6 +134,10 @@ internal sealed class VisualPart
     private const byte HasSprite = 1;
     private const byte HasAnimation = 2;
     private const byte HasPlace = 4;
+    private const byte HasAlpha = 8;
+
+    /// <summary>Hornet's body during some tools, an object of its own.</summary>
+    private const string BodyName = "Tool Hornet";
 
     private readonly List<tk2dSpriteCollectionData> _collections;
     private readonly Renderer? _renderer;
@@ -143,7 +147,7 @@ internal sealed class VisualPart
     private readonly Animator? _animator;
     private readonly AudioSource? _audio;
 
-    /// <summary>An animation above this part moves and shows it, in the copies as well.</summary>
+    /// <summary>An animation above this part moves and fades it, in the copies as well.</summary>
     private readonly bool _animated;
 
     private State _sent;
@@ -176,7 +180,7 @@ internal sealed class VisualPart
     /// </summary>
     public bool Write(NetDataWriter writer, byte index, bool everything, bool places)
     {
-        if (!Transform || (_animated && !everything)) return false;
+        if (!Transform) return false;
 
         var state = Read(index == 0);
         if (!places && !everything)
@@ -190,13 +194,14 @@ internal sealed class VisualPart
 
         var content = (byte)((_sprite && (everything || state.Sprite != _sent.Sprite || state.Collection != _sent.Collection) ? HasSprite : 0) |
                              (_animator && state.Animation != 0 && (everything || state.Animation != _sent.Animation) ? HasAnimation : 0) |
-                             (index != 0 && (everything || state.Position != _sent.Position || state.Rotation != _sent.Rotation || state.Scale != _sent.Scale) ? HasPlace : 0));
+                             (index != 0 && (everything || state.Position != _sent.Position || state.Rotation != _sent.Rotation || state.Scale != _sent.Scale) ? HasPlace : 0) |
+                             (everything || state.Alpha != _sent.Alpha ? HasAlpha : 0));
         _sent = state;
 
         writer.Put(index);
         writer.Put(state.Flags);
-        writer.Put(state.Alpha);
         writer.Put(content);
+        if ((content & HasAlpha) != 0) writer.Put(state.Alpha);
         if ((content & HasSprite) != 0)
         {
             writer.Put(state.Collection);
@@ -234,7 +239,7 @@ internal sealed class VisualPart
             state.Sprite = (ushort)_sprite.spriteId;
             state.Collection = (byte)Mathf.Clamp(_collections.IndexOf(_sprite.Collection), 0, 255);
         }
-        else if (_spriteRenderer) state.Alpha = ToByte(_spriteRenderer!.color.a);
+        else if (_spriteRenderer && !_animated) state.Alpha = ToByte(_spriteRenderer!.color.a);
 
         if (_animator && _animator!.isActiveAndEnabled && _animator.runtimeAnimatorController)
         {
@@ -242,7 +247,7 @@ internal sealed class VisualPart
         }
 
         // The place of the whole object is sent apart from its parts, many times a second.
-        if (isRoot) return state;
+        if (isRoot || _animated) return state;
         state.Position = Round(t.localPosition, 100f);
         state.Rotation = Round(t.localEulerAngles, 1f);
         state.Scale = Round(t.localScale, 100f);
@@ -253,8 +258,8 @@ internal sealed class VisualPart
     public static void Apply(NetDataReader reader, VisualPart? part)
     {
         var flags = reader.GetByte();
-        var alpha = reader.GetByte() / 255f;
         var content = reader.GetByte();
+        var alpha = (content & HasAlpha) != 0 ? reader.GetByte() / 255f : 1f;
         byte collection = 0;
         ushort sprite = 0;
         int animation = 0;
@@ -280,7 +285,7 @@ internal sealed class VisualPart
         }
 
         if (part == null || !part.Transform) return;
-        if ((content & HasPlace) != 0 && position.IsFinite() && rotation.IsFinite() && scale.IsFinite())
+        if ((content & HasPlace) != 0 && !part._animated && position.IsFinite() && rotation.IsFinite() && scale.IsFinite())
         {
             part.Transform!.localPosition = position;
             part.Transform.localEulerAngles = rotation;
@@ -296,7 +301,7 @@ internal sealed class VisualPart
             if (data && data.IsValidSpriteId(sprite)) part._sprite!.SetSprite(data, sprite);
         }
 
-        part.SetAlpha(alpha);
+        if ((content & HasAlpha) != 0 && !(part._animated && part._spriteRenderer)) part.SetAlpha(alpha);
 
         if (animation != 0 && part._animator && part._animator!.isActiveAndEnabled && part._animator.HasState(0, animation))
         {
@@ -319,12 +324,20 @@ internal sealed class VisualPart
     }
 
     /// <summary>Gives this part of a copy the color of its player.</summary>
-    public void Tint(Color color)
+    public void Tint(ushort player, Color color)
     {
         if (!Transform || !_renderer) return;
+        if (Transform!.name == BodyName)
+        {
+            // Only the cloak has the color, like on the rest of that Hornet.
+            var painter = Transform.GetComponent<CloakPainter>();
+            if (!painter) painter = Transform.gameObject.AddComponent<CloakPainter>();
+            painter.PlayerId = player;
+            return;
+        }
 
         // Cuts a hole in the darkness around a light, its color means something else.
-        if (Transform!.name.IndexOf("vignette", StringComparison.OrdinalIgnoreCase) >= 0) return;
+        if (Transform.name.IndexOf("vignette", StringComparison.OrdinalIgnoreCase) >= 0) return;
 
         _tint = color;
         if (_particles) PlayerTint.Apply(_particles!, color);
@@ -407,7 +420,7 @@ internal static class VisualCopy
                 var left = false;
                 foreach (var script in copy.GetComponentsInChildren<MonoBehaviour>(true))
                 {
-                    if (!script || script is tk2dBaseSprite) continue;
+                    if (!script || script is tk2dBaseSprite || IsFade(script)) continue;
                     if (pass < 3 && IsNeeded(script))
                     {
                         left = true;
@@ -459,6 +472,9 @@ internal static class VisualCopy
         foreach (var sound in sounds) sound.playOnAwake = value;
     }
 
+    /// <summary>The game's animations of effects fade them through these. They touch nothing but the sprites.</summary>
+    private static bool IsFade(MonoBehaviour script) => script.GetType().Name.StartsWith("NestedFadeGroup", StringComparison.Ordinal);
+
     private static readonly Dictionary<Type, Type[]> Requirements = new();
 
     /// <summary>True while another script on the same object requires this one.</summary>
@@ -498,6 +514,22 @@ internal static class VisualCopy
         if (Prefabs.TryGetValue(name, out var prefab) && prefab) return prefab;
         if (Missing.Contains(name)) return null;
 
+        Search();
+        if (Prefabs.TryGetValue(name, out prefab)) return prefab;
+
+        Missing.Add(name);
+        return null;
+    }
+
+    /// <summary>Does the slow search while a room loads, instead of when the first tool flies by.</summary>
+    public static void Warm()
+    {
+        Missing.Clear();
+        if (Prefabs.Count == 0) Search();
+    }
+
+    private static void Search()
+    {
         var watch = System.Diagnostics.Stopwatch.StartNew();
         Prefabs.Clear();
         foreach (var go in Resources.FindObjectsOfTypeAll<GameObject>())
@@ -506,15 +538,8 @@ internal static class VisualCopy
             Prefabs[go.name] = go;
         }
 
-        Log.Debug($"Found {Prefabs.Count} prefabs in {watch.ElapsedMilliseconds} ms for {name}");
-        if (Prefabs.TryGetValue(name, out prefab)) return prefab;
-
-        Missing.Add(name);
-        return null;
+        Log.Debug($"Found {Prefabs.Count} prefabs in {watch.ElapsedMilliseconds} ms");
     }
-
-    /// <summary>Other prefabs may be loaded in another room.</summary>
-    public static void ForgetMissing() => Missing.Clear();
 
     public static bool IsFinite(this Vector3 v) =>
         !(float.IsNaN(v.x) || float.IsInfinity(v.x) || float.IsNaN(v.y) || float.IsInfinity(v.y) || float.IsNaN(v.z) || float.IsInfinity(v.z));

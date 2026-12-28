@@ -37,6 +37,7 @@ internal static class ToolSync
     private static readonly List<(ushort, ushort)> GoneCopies = new();
     private static readonly List<(double Due, ushort Player, Action Run)> Later = new();
     private static readonly Dictionary<string, AudioClip> Clips = new();
+    private static readonly HashSet<string> MissingClips = new();
 
     private static readonly NetDataWriter Body = new();
 
@@ -175,8 +176,13 @@ internal static class ToolSync
         // Runs right after PlayerSync told the others which room we are in.
         _scene = GameState.CurrentScene;
         Clear(null);
-        VisualCopy.ForgetMissing();
-        if (_scene.Length > 0) AnnounceAll();
+        MissingClips.Clear();
+        if (_scene.Length == 0) return;
+
+        AnnounceAll();
+        if (Session.Players.Count == 0) return;
+        VisualCopy.Warm();
+        if (Clips.Count == 0) SearchClips();
     }
 
     private static void SendOwn()
@@ -538,12 +544,21 @@ internal static class ToolSync
 
     private static AudioClip? FindClip(string name)
     {
-        if (Clips.TryGetValue(name, out var clip)) return clip;
+        if (Clips.TryGetValue(name, out var clip) && clip) return clip;
+        if (MissingClips.Contains(name)) return null;
 
-        // A search through all sounds is slow, so all of them are remembered, and one that is missing too.
+        SearchClips();
+        if (Clips.TryGetValue(name, out clip)) return clip;
+
+        MissingClips.Add(name);
+        return null;
+    }
+
+    /// <summary>Slow, so all sounds are remembered in one go.</summary>
+    private static void SearchClips()
+    {
+        Clips.Clear();
         foreach (var loaded in Resources.FindObjectsOfTypeAll<AudioClip>()) Clips[loaded.name] = loaded;
-        if (!Clips.ContainsKey(name)) Clips[name] = null!;
-        return Clips[name];
     }
 
     private static void UpdateCopies()
@@ -578,7 +593,6 @@ internal static class ToolSync
 
         foreach (var key in GoneCopies) Copies.Remove(key);
         GoneCopies.Clear();
-        if (player == null) Clips.Clear();
     }
 
     private readonly struct Place
@@ -681,7 +695,7 @@ internal static class ToolSync
         public void Tint(Color color)
         {
             _color = color;
-            foreach (var part in Parts) part.Tint(color);
+            foreach (var part in Parts) part.Tint(_player, color);
         }
 
         public void Update(double now)
