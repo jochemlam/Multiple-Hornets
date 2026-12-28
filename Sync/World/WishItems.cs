@@ -100,10 +100,10 @@ internal static class WishItems
     private static void TakeOurs(CollectableItem item, Vector2 position)
     {
         var pickup = Object.FindObjectsByType<CollectableItemPickup>(FindObjectsSortMode.None)
-            .Where(p => p.Item == item && !p.persistent && string.IsNullOrEmpty(p.playerDataBool) && !p.activatedRead && !Taken.Contains(p))
+            .Where(p => Gives(p.Item, item) && !p.persistent && string.IsNullOrEmpty(p.playerDataBool) && !p.activatedRead && !Taken.Contains(p))
             .OrderBy(p => Vector2.Distance(p.transform.position, position)).FirstOrDefault();
         var body = Object.FindObjectsByType<CorpseItems>(FindObjectsSortMode.None)
-            .Where(b => b.pickupItems != null && b.pickupItems.Any(single => single.Item == item))
+            .Where(b => b.pickupItems != null && b.pickupItems.Any(single => Gives(single.Item, item)))
             .OrderBy(b => Vector2.Distance(b.transform.position, position)).FirstOrDefault();
 
         if (pickup && (!body || Vector2.Distance(pickup!.transform.position, position) <= Vector2.Distance(body!.transform.position, position)))
@@ -116,12 +116,20 @@ internal static class WishItems
 
         if (!body) return;
 
-        body!.pickupItems.RemoveAt(body.pickupItems.FindIndex(single => single.Item == item));
+        body!.pickupItems.RemoveAt(body.pickupItems.FindIndex(single => Gives(single.Item, item)));
         if (body.pickupItems.Count > 0) return;
 
         body.DeactivatePickup();
         if (body.pickupEffect) body.pickupEffect.SetActive(false);
     }
+
+    /// <summary>Bodies mostly carry the wish itself, which hands out what it asks for.</summary>
+    private static bool Gives(SavedItem carried, CollectableItem item) => carried switch
+    {
+        FullQuestBase quest => quest.Targets.Any(target => target.Counter == item),
+        SubQuest step => step.GetCurrent().TargetCounter == item,
+        _ => carried == item,
+    };
 
     private static void FindItems()
     {
