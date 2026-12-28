@@ -372,7 +372,11 @@ internal static class FightGate
         Drop();
         Started.Clear();
         Waiting.Clear();
-        EndFight();
+
+        // The fight goes on in this room, and nothing starts it again for whoever reconnects. The enemies are only known
+        // again after that, so until then their absence does not mean the fight is over.
+        _sawBoss = false;
+        _sawBattle = false;
         if (held != null) Run(held);
     }
 
