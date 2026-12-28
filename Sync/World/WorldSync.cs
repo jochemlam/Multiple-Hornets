@@ -153,6 +153,28 @@ internal static class WorldSync
         if (Status == SyncStatus.NotJoined) _joinRequested = true;
     }
 
+    /// <summary>The playthrough is in Act 3 and our save is not.</summary>
+    public static bool CanFollowToAct3 =>
+        Status == SyncStatus.Active && PlayerData.instance is { blackThreadWorld: false } && Mirror.ContainsKey(PlayerDataDomain.Act3Key);
+
+    /// <summary>
+    /// Marks the save the way the game does at the end of Act 2 and leaves to the menu: continuing it there prepares it
+    /// for Act 3 and plays the opening.
+    /// </summary>
+    public static void FollowToAct3()
+    {
+        if (!CanFollowToAct3 || !CanSyncNow(out _)) return;
+
+        GameManager.instance.StartBlackThreadWorld();
+        UIManager.instance.UIReturnToMainMenu();
+    }
+
+    /// <summary>What the player still has to decide, shown until they do.</summary>
+    public static string OpenChoice =>
+        !Session.IsConnected ? "" :
+        Status == SyncStatus.NotJoined ? $"This save shares no progress yet. Press {ModConfig.MenuKey} to choose." :
+        CanFollowToAct3 ? $"A teammate reached Act 3. Press {ModConfig.MenuKey} to follow." : "";
+
     public static void Init()
     {
         PlayerDataDomain.Instance = new PlayerDataDomain();

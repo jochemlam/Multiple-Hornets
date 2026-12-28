@@ -84,6 +84,9 @@ internal static class HitSync
             return;
         }
 
+        // Never switched on here (a silk ration that did not drop, the cut half of a whole cloth): it was never set up
+        // either, so it cannot take a hit. Whatever is saved about it arrives through progression sync.
+        if (!target!.activeInHierarchy) return;
         if (IsBouncer(target!)) return; // a sender with an older build
         if (BerrySync.TryBreak(target!, position)) return;
 

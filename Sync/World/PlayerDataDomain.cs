@@ -17,6 +17,12 @@ internal sealed class PlayerDataDomain : IWorldDomain
 {
     private const string EncounteredMossMother = "encounteredMossMother";
 
+    /// <summary>
+    /// Act 3 changes every room and cannot be undone, and the game prepares a save for it while loading. So a teammate's
+    /// Act 3 is only announced, whoever wants to follow says so (<see cref="WorldSync.FollowToAct3"/>).
+    /// </summary>
+    public const string Act3Key = WorldKeys.PlayerBool + nameof(PlayerData.blackThreadWorld);
+
     private static readonly HashSet<string> ExcludeExact = new(Split(@"
         atBench isInvincible infiniteAirJump disablePause disableSaveQuit disableInventory isInventoryOpen
         disableSilkAbilities travelling IsTeleporting damagedBlue damagedPurple HasStoredMemoryState IsSilkSpoolBroken
@@ -160,6 +166,8 @@ internal sealed class PlayerDataDomain : IWorldDomain
             if (field.Ref(pd)) reporter.Report(field.Key, 1, field.Category);
         }
 
+        if (pd.blackThreadWorld) reporter.Report(Act3Key, 1, WorldCategory.World);
+
         foreach (var field in _ints)
         {
             reporter.Report(field.Key, field.Get(pd), field.Category);
@@ -170,6 +178,8 @@ internal sealed class PlayerDataDomain : IWorldDomain
     {
         var pd = PlayerData.instance;
         if (pd == null) return null;
+
+        if (entry.Key == Act3Key) return pd.blackThreadWorld ? null : "reached Act 3";
 
         if (entry.Key.StartsWith(WorldKeys.PlayerBool))
         {

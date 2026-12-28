@@ -48,6 +48,7 @@ internal sealed class Overlay : MonoBehaviour
     private float _chatOpenedAt;
     private string _chatText = "";
     private string _menuMessage = "";
+    private string _declinedChoice = "";
     private Vector2 _menuScroll;
 
     private string _username = "";
@@ -221,6 +222,10 @@ internal sealed class Overlay : MonoBehaviour
         }
 
         DrawShadowedLabel(new Rect(width - 610f, 8f, 600f, 28f), text, _styles!.Status, new Color(1f, 1f, 1f, 0.85f));
+
+        var choice = WorldSync.OpenChoice;
+        if (choice.Length == 0) _declinedChoice = "";
+        else if (choice != _declinedChoice) DrawShadowedLabel(new Rect(width - 610f, 36f, 600f, 28f), choice, _styles!.Status, ChatLog.SystemColor);
     }
 
     private void DrawChat()
@@ -512,12 +517,20 @@ internal sealed class Overlay : MonoBehaviour
         GUILayout.EndHorizontal();
     }
 
-    private static void DrawProgressionStatus(Styles styles)
+    private void DrawProgressionStatus(Styles styles)
     {
         switch (WorldSync.Status)
         {
             case SyncStatus.Active:
                 GUILayout.Label("Progression sync: active", styles.Hint);
+                if (!WorldSync.CanFollowToAct3) break;
+
+                GUILayout.Label("A teammate reached Act 3 and your save is still in Act 2.", styles.Warning);
+                GUILayout.Label(
+                    "Following them exits to the menu. Continue your save there and Act 3 begins. " +
+                    "What you did not finish in Act 2 can be lost, and this cannot be undone.", styles.Hint);
+                if (GUILayout.Button("Follow to Act 3", styles.Button)) WorldSync.FollowToAct3();
+                DrawDeclineButton(styles);
                 break;
             case SyncStatus.WaitingForHost:
                 GUILayout.Label("Progression sync: waiting for the host to load a save", styles.Hint);
@@ -528,6 +541,7 @@ internal sealed class Overlay : MonoBehaviour
                     "Adding it shares its progress with everyone, and it gets everything the others already have. " +
                     "This cannot be undone.", styles.Hint);
                 if (GUILayout.Button("Add this save to the playthrough", styles.Button)) WorldSync.JoinPlaythrough();
+                DrawDeclineButton(styles);
                 break;
             case SyncStatus.OtherPlaythrough:
                 GUILayout.Label("This save belongs to a different co-op playthrough, so progression is not shared.", styles.Warning);
@@ -537,6 +551,12 @@ internal sealed class Overlay : MonoBehaviour
                 GUILayout.Label("Progression sync: starting...", styles.Hint);
                 break;
         }
+    }
+
+    private void DrawDeclineButton(Styles styles)
+    {
+        var choice = WorldSync.OpenChoice;
+        if (choice != _declinedChoice && GUILayout.Button("Not now, hide the notice", styles.Button)) _declinedChoice = choice;
     }
 
     private static void Field(string label, ref string value, int maxLength, Styles styles)
