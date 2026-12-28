@@ -94,7 +94,7 @@ internal static class GiftSync
         if (IsWishFind(item))
         {
             var source = _body ? _body!.transform : _pickup ? _pickup!.transform : HeroController.instance.transform;
-            WishItems.Report(item, gained, _counter++, source.position);
+            WishItems.Report(item, gained, _counter++, source.position, Place ? PersistentKey(Place!) : "");
             return;
         }
 
@@ -112,21 +112,25 @@ internal static class GiftSync
     public static bool TeammateGotIt()
     {
         if (WorldSync.IsApplying || !WorldSync.IsActive) return false;
-        if (WishItems.WasTaken(_pickup)) return true;
+        if (WishItems.WasTaken(_pickup) || (Place && WishItems.WasTaken(PersistentKey(Place!)))) return true;
 
         var key = OnceOnlyKey();
         return key != null && FromTeammates.Contains(key);
     }
 
-    /// <summary>What has a place of its own in the world is already shared once by that.</summary>
+    /// <summary>The place in the world that remembers this pickup.</summary>
+    private static PersistentBoolItem? Place => _fsmSource ? _fsmSource : _pickup ? _pickup!.persistent : null;
+
+    /// <summary>What has a place of its own in the world and never comes back there is already shared once by that.</summary>
     private static bool IsWishFind(CollectableItem item) =>
-        !item.IsUnique && !_paidForByCollector && !_fsmSource && WishItems.Contains(item) &&
-        !(_pickup && (_pickup!.persistent || !string.IsNullOrEmpty(_pickup.playerDataBool))) &&
+        !item.IsUnique && !_paidForByCollector && WishItems.Contains(item) &&
+        !(Place && !Place!.GetIsSemiPersistent()) &&
+        !(_pickup && !string.IsNullOrEmpty(_pickup!.playerDataBool)) &&
         !(_shop && !string.IsNullOrEmpty(_shop!.playerDataBoolName));
 
     private static string? OnceOnlyKey()
     {
-        var persistent = _fsmSource ? _fsmSource : _pickup ? _pickup!.persistent : null;
+        var persistent = Place;
         if (persistent) return persistent!.GetIsSemiPersistent() ? null : PersistentKey(persistent);
 
         return _pickup && !string.IsNullOrEmpty(_pickup!.playerDataBool) ? WorldKeys.GiftPlayerDataPickup + _pickup.playerDataBool : null;

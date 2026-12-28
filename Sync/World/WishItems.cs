@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Reflection;
+using HarmonyLib;
 using MultipleHornetsMod.Core;
 using MultipleHornetsMod.Game;
 using UnityEngine;
@@ -18,6 +20,8 @@ internal static class WishItems
     /// <summary>Far longer than a message travels. Later, a find the other did not know of is one they missed.</summary>
     private const float CrossingSeconds = 10f;
 
+    private static readonly FieldInfo GlobPickedUp = AccessTools.Field(typeof(LifebloodGlob), "PickedUp");
+
     private static readonly HashSet<CollectableItem> Items = new();
     private static readonly List<Find> Finds = new();
     private static readonly Dictionary<ushort, int> Known = new();
@@ -25,11 +29,16 @@ internal static class WishItems
     /// <summary>Pickups our hero was already reaching for when a teammate got the item.</summary>
     private static readonly HashSet<CollectableItemPickup> Taken = new();
 
+    /// <summary>Things of this room that come back after a rest, already emptied by a teammate.</summary>
+    private static readonly HashSet<string> TakenPlaces = new();
+    private static string _placesScene = "";
+
     public static void Reset()
     {
         Finds.Clear();
         Known.Clear();
         Taken.Clear();
+        TakenPlaces.Clear();
     }
 
     public static bool Contains(CollectableItem item)
@@ -40,18 +49,21 @@ internal static class WishItems
 
     public static bool WasTaken(CollectableItemPickup? pickup) => pickup && Taken.Contains(pickup!);
 
+    public static bool WasTaken(string place) => _placesScene == GameState.CurrentScene && TakenPlaces.Contains(place);
+
     public static void Forget(CollectableItemPickup? pickup)
     {
         if (pickup) Taken.Remove(pickup!);
     }
 
-    public static void Report(CollectableItem item, int amount, int number, Vector2 position)
+    public static void Report(CollectableItem item, int amount, int number, Vector2 position, string place)
     {
         var scene = GameState.CurrentScene;
         Finds.Add(new Find(Session.LocalId, number, item, scene));
 
         var known = string.Join(",", Known.Select(pair => $"{pair.Key}:{pair.Value}"));
-        var extra = string.Format(CultureInfo.InvariantCulture, "{0}|{1}|{2:0.#}|{3:0.#}|{4}", item.name, scene, position.x, position.y, known);
+        var extra = string.Format(CultureInfo.InvariantCulture, "{0}|{1}|{2:0.#}|{3:0.#}|{4}|{5}", item.name, scene, position.x, position.y, known, place);
+        if (extra.Length > WorldEntry.MaxText) extra = extra.Substring(0, extra.Length - place.Length);
         WorldSync.Changes.Report($"{WorldKeys.GiftWish}{Session.LocalId}:{number}", amount, WorldCategory.Items, extra);
     }
 
@@ -60,7 +72,7 @@ internal static class WishItems
         var id = entry.Key.Substring(WorldKeys.GiftWish.Length).Split(':');
         var parts = entry.Extra.Split('|');
         if (id.Length != 2 || !ushort.TryParse(id[0], out var player) || !int.TryParse(id[1], out var number)) return null;
-        if (parts.Length != 5 || !TryParse(parts[2], out var x) || !TryParse(parts[3], out var y)) return null;
+        if (parts.Length < 6 || !TryParse(parts[2], out var x) || !TryParse(parts[3], out var y)) return null;
 
         var item = CollectableItemManager.GetItemByName(parts[0]);
         if (!item) return null;
@@ -78,7 +90,13 @@ internal static class WishItems
         }
 
         Finds.Add(new Find(player, number, item, parts[1]));
-        if (parts[1] == GameState.CurrentScene) TakeOurs(item, new Vector2(x, y));
+        if (parts[1] == GameState.CurrentScene)
+        {
+            // The place holds a divider itself (room|object).
+            var place = string.Join("|", parts.Skip(5));
+            if (place.Length == 0) TakeOurs(item, new Vector2(x, y));
+            else TakePlace(place);
+        }
 
         item.Collect(entry.Value, showPopup: true);
         return $"found {item.GetPopupName()}";
@@ -92,6 +110,13 @@ internal static class WishItems
 
     private static bool TryParse(string text, out float value) =>
         float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+
+    private static void TakePlace(string place)
+    {
+        if (_placesScene != GameState.CurrentScene) TakenPlaces.Clear();
+        _placesScene = GameState.CurrentScene;
+        TakenPlaces.Add(place);
+    }
 
     /// <summary>
     /// Bodies and drops land somewhere else in every game, so it is the closest one. If that belonged to another enemy,
@@ -114,7 +139,18 @@ internal static class WishItems
             return;
         }
 
-        if (!body) return;
+        if (!body)
+        {
+            // Lifeblood that an enemy left behind heals whoever touches it, only what it holds for the wish is gone.
+            var glob = Object.FindObjectsByType<LifebloodGlob>(FindObjectsSortMode.None)
+                .Where(g => g.isPlinkActive && !g.broken && g.pickup == item)
+                .OrderBy(g => Vector2.Distance(g.transform.position, position)).FirstOrDefault();
+            if (!glob) return;
+
+            GlobPickedUp.SetValue(glob, null);
+            glob!.ShowPlink(false);
+            return;
+        }
 
         body!.pickupItems.RemoveAt(body.pickupItems.FindIndex(single => Gives(single.Item, item)));
         if (body.pickupItems.Count > 0) return;

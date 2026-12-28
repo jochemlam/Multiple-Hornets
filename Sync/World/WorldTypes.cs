@@ -43,6 +43,9 @@ internal struct WorldEntry
         Category = category;
     }
 
+    /// <summary>Longer texts arrive empty.</summary>
+    public const int MaxText = 256;
+
     public string Key;
     public int Value;
     public string Extra;
@@ -57,7 +60,7 @@ internal struct WorldEntry
     }
 
     public static WorldEntry Read(NetDataReader reader) =>
-        new(reader.GetSafeString(256), reader.GetInt(), reader.GetSafeString(256), (WorldCategory)reader.GetByte());
+        new(reader.GetSafeString(MaxText), reader.GetInt(), reader.GetSafeString(MaxText), (WorldCategory)reader.GetByte());
 }
 
 internal static class WorldKeys
