@@ -6,9 +6,9 @@ namespace MultipleHornetsMod.Net;
 internal static class Protocol
 {
     /// <summary>
-    /// Bumped whenever the wire format changes. Client and server must match exactly.
+    /// Bumped whenever the wire format changes, or when both games have to know the same fights. Client and server must match exactly.
     /// </summary>
-    public const int Version = 15;
+    public const int Version = 16;
 
     public const string AppKey = "MultipleHornets";
     public const int DefaultPort = 26960;

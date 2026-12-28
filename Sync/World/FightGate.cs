@@ -135,6 +135,15 @@ internal static class FightGate
         }
     }
 
+    /// <summary>A fight that starts without waiting for everybody. Whoever comes in later has to get straight in.</summary>
+    public static void StartedAlone(GameObject go)
+    {
+        _fightRunning = true;
+        _sawBoss = false;
+        _sawBattle = false;
+        if (ScenePaths.TryGetPath(go, out var key) && Started.Add(key)) SendKey(Msg.FightStarted, key);
+    }
+
     /// <summary>
     /// The touch and not the start, so a battle that some controller starts later is not held a second time.
     /// The same checks as the game, anything it would refuse is none of our business.

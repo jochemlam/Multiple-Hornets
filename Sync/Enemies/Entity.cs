@@ -136,7 +136,16 @@ internal sealed class Entity
     /// Bosses built from parts: the health sits on one part (Fourth Chorus: the head, deep in the skeleton), while the
     /// object above it decides the attacks and moves everything. That object is what has to follow the owner.
     /// </summary>
-    private static readonly HashSet<string> BodyObjects = new() { "song_golem" };
+    private static readonly HashSet<string> BodyObjects = new() { "song_golem", "Blue Whale Boss" };
+
+    /// <summary>
+    /// Their death only counts from a late state on, which a puppet that came in later never saw. The owner reports a
+    /// death once it really happened, so there is nothing left to wait for.
+    /// </summary>
+    private static readonly HashSet<string> LateDeaths = new() { "Blue Angel" };
+
+    /// <summary>What a beaten boss leaves for every player to use, although it hangs below the boss.</summary>
+    private const string PersonalRewardBoss = "Bay Pirate Boss", PersonalReward = "Crest Get Shrine";
 
     private readonly SnapshotInterpolator _interpolator = new();
     private RigidbodyType2D _storedBodyType;
@@ -174,7 +183,7 @@ internal sealed class Entity
         {
             // Effects parented to the enemy at runtime differ between games, and nested enemies sync themselves.
             if (animator.name.Contains("(Clone)") || BelongsToOtherEnemy(animator, health)) continue;
-            if (IsPartOfCorpse(health, animator.transform)) continue;
+            if (IsPartOfCorpse(health, animator.transform) || IsPersonalReward(health, animator.transform)) continue;
             Animators.Add(animator);
         }
     }
@@ -240,11 +249,12 @@ internal sealed class Entity
         {
             // FSMs below a nested enemy belong to that enemy.
             if (BelongsToOtherEnemy(fsm, health) || fsm.Fsm == null) continue;
-            if (IsPartOfCorpse(health, fsm.transform) || IsMultiHit(fsm)) continue;
+            if (IsPartOfCorpse(health, fsm.transform) || IsPersonalReward(health, fsm.transform) || IsMultiHit(fsm)) continue;
             entity.Fsms.Add(new FsmBinding(entity, entity.Fsms.Count, fsm));
         }
 
         if (entity.Name == "Conductor Boss") entity.AddSpears();
+        if (entity.Name == "Blue Angel") entity.AddPlatformControl();
 
         var lowerPath = path.ToLowerInvariant();
         // The HP of the game, before the co-op HP scaling: scaled-up normal enemies are no bosses (they kept a fight
@@ -269,6 +279,29 @@ internal sealed class Entity
             var fsm = spear.GetComponent<PlayMakerFSM>();
             if (fsm && fsm.Fsm != null) Fsms.Add(new FsmBinding(this, Fsms.Count, fsm) { Aim = fsm.FsmVariables.FindFsmFloat("Attack X") });
         }
+    }
+
+    /// <summary>
+    /// This boss's floor changes by a random choice of an object next to it. Every game chose for itself, so one player
+    /// stood on what was gone for the other. As part of the boss the choice follows its owner.
+    /// </summary>
+    private void AddPlatformControl()
+    {
+        var control = Transform.parent ? Transform.parent.Find("Drop Plat Control") : null;
+        var fsm = control ? control!.GetComponent<PlayMakerFSM>() : null;
+        if (fsm && fsm!.Fsm != null) Fsms.Add(new FsmBinding(this, Fsms.Count, fsm));
+    }
+
+    private static bool IsPersonalReward(HealthManager health, Transform part)
+    {
+        if (health.name != PersonalRewardBoss) return false;
+
+        for (var t = part; t && t != health.transform; t = t.parent)
+        {
+            if (t.name == PersonalReward) return true;
+        }
+
+        return false;
     }
 
     private static Transform FindBody(HealthManager health)
@@ -588,6 +621,8 @@ internal sealed class Entity
         PendingDeath = false;
         _deathAttempts++;
         Log.Debug($"Puppet {Name} dies, attempt {_deathAttempts}");
+
+        if (LateDeaths.Contains(Name)) Health.hasSpecialDeath = false;
 
         EnemySync.AuthorizedDeath = true;
         try

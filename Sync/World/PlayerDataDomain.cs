@@ -44,12 +44,16 @@ internal sealed class PlayerDataDomain : IWorldDomain
 
     private static readonly (WorldCategory Category, string[] Names)[] IncludeExact =
     {
-        (WorldCategory.Bosses, Split("laceLeftDocks MelodyLiftCanReturn coralDrillerSoloReady soulSnareReady laceMeetCitadel trobbioCleanedUp encounteredMossMother")),
+        (WorldCategory.Bosses, Split(@"laceLeftDocks MelodyLiftCanReturn coralDrillerSoloReady soulSnareReady laceMeetCitadel trobbioCleanedUp encounteredMossMother
+            encounteredBlueAngel blueWhale_encountered encounteredKelpPirateCrew bayHugeGullChasedFromTavern")),
         (WorldCategory.World, Split(@"fixerBridgeConstructed fixerStatueConstructed fixerBridgeBreaking enclaveAddition_CloakLine
             enclaveAddition_PinRack boneBottomAddition_RagLine rhinoChurchUnlocked hitCrowCourtSwitch grubFarmerEmerged
             ShakraFinalQuestAppear SeenBelltownCutscene SeenFleatopiaEmpty MetTroupeHunterWild CaravanTroupeLeaderCanLeaveJudge
-            citadelHalfwayComplete bonegraveOpen grindleReleasedFromBonejail lavaChallengeEntranceCavedIn")),
-        (WorldCategory.Items, Split("nuuMementoAwarded PickedUpCrowMemento MottledChildNewTool BoneBottomShellFrag1 aspid_16_relic")),
+            citadelHalfwayComplete bonegraveOpen grindleReleasedFromBonejail lavaChallengeEntranceCavedIn
+            armadaDepartedFort SubmersibleInstalledShells")),
+        (WorldCategory.Items, Split(@"nuuMementoAwarded PickedUpCrowMemento MottledChildNewTool BoneBottomShellFrag1 aspid_16_relic
+            hasLavaLure HasLocketLure pickedUpLightningBulb upgradedSeafarerCrest Boatbug_gaveLightningShield
+            BayMansionAttendantGaveMemento BayMansionAttendantGaveKey")),
         (WorldCategory.Quests, Split("PinstressPeakBattleAccepted")),
     };
 
@@ -64,7 +68,7 @@ internal sealed class PlayerDataDomain : IWorldDomain
             "^chapelClosed_", "^UnlockedExtra", "^DeskPlaced", "^CrawbellCrawsInside$", "Eye",
             "HeartFlower|HeartCoral|HeartHunter|HeartClover")),
         (WorldCategory.Maps, Rx("^Has[A-Za-z]+Map$", "^hasPin", "^hasMarker_", "^visited", "^act3MapUpdated$",
-            "^enteredGreymoor05$", "^previouslyVisited")),
+            "^enteredGreymoor05$", "^DiscoveredLocation_", "^previouslyVisited")),
     };
 
     private static readonly (WorldCategory Category, Regex Pattern)[] Rules =

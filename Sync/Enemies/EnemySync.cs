@@ -307,6 +307,9 @@ internal static class EnemySync
         binding.BlockedEvent = fsmEvent;
         binding.BlockedEventTime = now;
         binding.Entity.LastInterest = now;
+
+        // Our hero talks to a beaten boss and waits for the answer, which only the owner's copy gives.
+        if (fsmEvent.Name == "INTERACT") SendClaim(binding.Entity, triggered: true);
     }
 
     public static bool IsStartingUp(Fsm fsm) => FsmBindings.TryGetValue(fsm, out var binding) && binding.IsStartingUp;
@@ -1044,7 +1047,9 @@ internal static class EnemySync
         // A running boss stays with its owner while the owner is still fighting: every change restarts its state, and
         // Trobbio (18 changes in one fight) vanished into the stage for a moment each time.
         var self = HeroController.SilentInstance;
-        if (entity.IsBossLike && World.FightGate.IsFightRunning && self && !self!.cState.dead && !World.Cocoon.IsDown) return;
+        // A beaten one that is still there goes to whoever talks to it, unless somebody already does.
+        var beaten = entity.Health.hp <= 0 && !World.DialogueMirror.InConversation;
+        if (!beaten && entity.IsBossLike && World.FightGate.IsFightRunning && self && !self!.cState.dead && !World.Cocoon.IsDown) return;
 
         // Something at their end woke it that does not exist at ours, so distance does not matter: here it would
         // keep waiting for our hero, like a boss that only starts when its owner is in the room.
@@ -1124,12 +1129,17 @@ internal static class EnemySync
 
             entity.LastRemoteUpdate = now;
             entity.LastInterest = -100f;
-            var writer = GameClient.Begin(Msg.EntityClaim);
-            writer.Put(_scene);
-            writer.Put(entity.Id);
-            writer.Put(triggered);
-            Session.Client?.Send(writer, Protocol.ChannelEntity, DeliveryMethod.ReliableOrdered);
+            SendClaim(entity, triggered);
         }
+    }
+
+    private static void SendClaim(Entity entity, bool triggered)
+    {
+        var writer = GameClient.Begin(Msg.EntityClaim);
+        writer.Put(_scene);
+        writer.Put(entity.Id);
+        writer.Put(triggered);
+        Session.Client?.Send(writer, Protocol.ChannelEntity, DeliveryMethod.ReliableOrdered);
     }
 
     /// <summary>The puppet wanted to move on a while ago and the owner's copy still has not.</summary>

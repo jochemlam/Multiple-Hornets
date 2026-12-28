@@ -63,6 +63,14 @@ internal static class TriggerSync
         // Silk hearts are not shared: each player collects their own and goes through their own memory, which is what
         // opens the way out (Whiteward: whoever lost the heart to a teammate was shut in, in the dark, with no reward).
 
+        // Rooms of the December 2026 update. Only in their own room: these object and state names are common.
+        // The first fight there is started by one player's action that the others cannot repeat, so nobody waits for it.
+        new(new[] { "boss scene" }, new[] { "Unencountered", "Encountered" }, new[] { "Hooked Antic", "Encounter Capture" },
+            arena: true, scene: "Bay_Cave_10", alone: new[] { "Hooked Antic" }),
+        new(new[] { "boss scene" }, new[] { "Idle" }, new[] { "Setup" }, arena: true, scene: "Bay_Island_Basement"),
+        new(new[] { "bay gull huge" }, new[] { "Rest" }, new[] { "Wake Antic" }, arena: true, scene: "Bay_Island_Pillars"),
+        new(new[] { "final intro npc" }, new[] { "Idle" }, new[] { "Catch Hero" }, arena: true, scene: "Bay_Treasure_Island"),
+
         // What starts a boss arena when the hero walks in. Bosses come out of these, without this they stay hidden or
         // asleep for everybody but the one who walked in. Whoever is elsewhere in the room follows when they get
         // there, the gates would lock them out otherwise. FightGate holds these until everybody is there, except
@@ -213,7 +221,7 @@ internal static class TriggerSync
         if (!go || active == null) return false;
 
         var rule = FindRule(go.name);
-        return rule is { Fight: true } && rule.To.Contains(stateName) && rule.From.Contains(active.Name) && rule.AppliesTo(fsm, stateName);
+        return rule is { Fight: true } && rule.To.Contains(stateName) && !rule.Alone.Contains(stateName) && rule.From.Contains(active.Name) && rule.AppliesTo(fsm, stateName);
     }
 
     /// <summary>Everybody was held back and starts at once, nobody needs to hear it from us. An owner moves a puppet.</summary>
@@ -246,6 +254,8 @@ internal static class TriggerSync
         // Coming from anything else means this object was already running, the others know about it.
         var rule = FindRule(go.name);
         if (rule == null || !rule.To.Contains(state.Name) || !rule.From.Contains(previous.Name) || !rule.AppliesTo(fsm, state.Name)) return;
+
+        if (rule.Alone.Contains(state.Name)) FightGate.StartedAlone(go);
 
         var scene = GameState.CurrentScene;
         if (!Session.Players.Values.Any(player => player.Scene == scene)) return;
@@ -328,6 +338,7 @@ internal static class TriggerSync
                 _applying = false;
             }
 
+            if (rule.Alone.Contains(stateName)) FightGate.StartedAlone(target);
             return;
         }
     }
@@ -388,6 +399,8 @@ internal static class TriggerSync
         var name = objectName.ToLowerInvariant();
         foreach (var rule in Rules)
         {
+            if (rule.Scene != null && rule.Scene != GameState.CurrentScene) continue;
+
             foreach (var fragment in rule.Names)
             {
                 if (name.Contains(fragment)) return rule;
@@ -404,7 +417,7 @@ internal static class TriggerSync
 
         public Rule(
             string[] names, string[] from, string[] to, bool arena = false, bool fight = true,
-            bool startsBattle = false, bool inBattle = false)
+            bool startsBattle = false, bool inBattle = false, string? scene = null, string[]? alone = null)
         {
             _startsBattle = startsBattle;
             _inBattle = inBattle;
@@ -413,7 +426,15 @@ internal static class TriggerSync
             From = from;
             To = to;
             Arena = arena;
+            Scene = scene;
+            Alone = alone ?? System.Array.Empty<string>();
         }
+
+        /// <summary>The only room this rule is about, null for all.</summary>
+        public string? Scene { get; }
+
+        /// <summary>Starts that do not wait for everybody, the others follow as soon as they can get there.</summary>
+        public string[] Alone { get; }
 
         /// <summary>Parts of the object's name, lower case.</summary>
         public string[] Names { get; }

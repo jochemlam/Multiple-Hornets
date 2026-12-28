@@ -71,6 +71,10 @@ internal static class BossCatalog
         new BossFight("Ward_02", "wardBossDefeated", "Boss Scene", "Control", "Idle", "Conductor Boss", new BossPhase("Conductor Boss", "Control", "P2 HP", 800), new BossPhase("Conductor Boss", "Control", "P3 HP", 400), new BossPhase("Conductor Boss", "Custom Stun Control", "P2 HP", 750), new BossPhase("Conductor Boss", "Custom Stun Control", "P3 HP", 400)),
         new BossFight("Coral_33", "garmondBlackThreadDefeated", "Garmond Black Threaded Fighter", "Control", "Out of Start Range", "Garmond Black Threaded Fighter"),
         new BossFight("Bonetown", "skullKingKilled", "Skull King", "Behaviour", "Invade Ready", "Skull King"),
+        new BossFight("Bay_Cave_10", "defeatedBlueAngel", "Boss Scene", "Intro Sequence", "Unencountered|Encountered", "Blue Angel", new BossPhase("Blue Angel", "Control", "Max HP", 1750), new BossPhase("Blue Angel", "Control", "Double Heatseeker HP", 1662), new BossPhase("Blue Angel", "Control", "P2 HP", 1312), new BossPhase("Blue Angel", "Control", "P3 HP", 875), new BossPhase("Blue Angel", "Control", "P4 HP", 525), new BossPhase("Blue Angel", "Control", "Final Floor HP", 350), new BossPhase("Blue Angel", "Control", "Can Heal HP", 1575)),
+        new BossFight("Bay_Island_Basement", "", "Boss Scene", "Control", "Idle", "Head", new BossPhase("Head", "Control", "P2 HP", 475)),
+        new BossFight("Bay_Island_Pillars", "defeatedBayGull", "Bay Gull Huge", "Control", "Rest", "Bay Gull Huge", new BossPhase("Bay Gull Huge", "Control", "P2 HP", 800), new BossPhase("Bay Gull Huge", "Control", "P3 HP", 550), new BossPhase("Bay Gull Huge", "Control", "P4 HP", 300)),
+        new BossFight("Bay_Treasure_Island", "", "Final Intro NPC", "Control", "Idle", "Bay Pirate Boss", new BossPhase("Bay Pirate Boss", "Control", "P2 HP", 1280), new BossPhase("Bay Pirate Boss", "Control", "P3 HP", 800)),
         new BossFight("Greymoor_05", "defeatedVampireGnatBoss", "Vampire Gnat Boss Scene", "Control", "Idle", "Vampire Gnat", new BossPhase("Vampire Gnat", "Control", "P2 HP", 389)),
     };
 

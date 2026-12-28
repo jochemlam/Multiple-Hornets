@@ -33,8 +33,13 @@ internal static class PuppetActionFilter
         nameof(StartRosaryCannonCharge), nameof(StopRosaryCannonCharge), nameof(TakeSilk), nameof(TakeSilkV2),
         nameof(TakeSilkDelayed), nameof(AddSilk), nameof(AddUsingSilk), nameof(RemoveUsingSilk),
 
+        // Newer versions of these (game update of December 2026), by name: the game we build against lacks them.
+        // One of them blocks the hero's way out of the room while an enemy holds the owner's hero.
+        "SetHeroSceneTransitionBlock", "HeroFaceDirectionInstant", "DamageHeroDirectlyV3", "SetHeroBlockDamage",
+        "SetHeroInvincibilityV2", "HeroBoxForceAir", "HeroPlatformStickForceUnstick", "SaveGameWait",
+
         // Talking to the owner
-        nameof(RunDialogue), nameof(RunDialogueV2), nameof(RunDialogueV3), nameof(RunDialogueV4), nameof(DialogueYesNo),
+        nameof(RunDialogue), nameof(RunDialogueV2), nameof(RunDialogueV3), nameof(RunDialogueV4), nameof(RunDialogueV5), nameof(DialogueYesNo),
         nameof(DialogueYesNoV2), nameof(EndDialogue),
 
         // What the owner's game does around that: their screen, their clock, their way out of the room

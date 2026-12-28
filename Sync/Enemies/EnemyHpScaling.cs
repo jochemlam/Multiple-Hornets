@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
+using HutongGames.PlayMaker.Actions;
 using MultipleHornetsMod.Core;
 using MultipleHornetsMod.Game;
 using UnityEngine;
@@ -61,6 +62,14 @@ internal static class EnemyHpScaling
         }
     }
 
+    /// <summary>A boss that sets its own HP when its fight is prepared would throw the scaling away.</summary>
+    public static void RescaleSetHp(HealthManager health)
+    {
+        if (!Done.TryGetValue(health, out var scaled)) return;
+        health.hp = Mathf.RoundToInt(health.hp * scaled.Multiplier);
+        Log.Debug($"Scaled {health.name} again x{scaled.Multiplier:0.##}");
+    }
+
     /// <summary>The multiplier applied to this enemy (1 when not scaled). Used by the test bot.</summary>
     public static float AppliedMultiplier(HealthManager health) => Done.TryGetValue(health, out var scaled) ? scaled.Multiplier : 1f;
 
@@ -105,4 +114,18 @@ internal static class EnemyHpScaling
 internal static class HealthManagerStartPatch
 {
     private static void Postfix(HealthManager __instance) => EnemyHpScaling.Scale(__instance);
+}
+
+/// <summary>shortcut: only this boss, others that set their HP were tuned with it as it is; extend when another one needs it.</summary>
+[HarmonyPatch(typeof(SetHP), nameof(SetHP.OnEnter))]
+internal static class SetHpPatch
+{
+    private static void Postfix(SetHP __instance)
+    {
+        var owner = __instance.Owner;
+        if (!owner || owner.name != "Bay Pirate Boss") return;
+
+        var health = owner.GetComponent<HealthManager>();
+        if (health) EnemyHpScaling.RescaleSetHp(health);
+    }
 }

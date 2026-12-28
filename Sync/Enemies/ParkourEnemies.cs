@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using HarmonyLib;
 
 namespace MultipleHornetsMod.Sync.Enemies;
 
@@ -23,7 +24,15 @@ internal static class ParkourEnemies
         "Clam Air", "Clam Ground", // Sea of Sorrow, their updraft carries the hero
     };
 
-    public static bool Contains(HealthManager health) => Names.Contains(BaseName(health.name));
+    /// <summary>
+    /// Platforms that are put back, with whoever stands on them, for a hero who fell (game update of December 2026). Every
+    /// game does that for its own hero, so what stands on them is personal too. By name: older game versions lack it.
+    /// </summary>
+    private static readonly Type? RestoredPlatform = AccessTools.TypeByName("HazardRespawnRestore");
+
+    public static bool Contains(HealthManager health) =>
+        Names.Contains(BaseName(health.name)) ||
+        (RestoredPlatform != null && !health.battleScene && health.GetComponentInParent(RestoredPlatform, true));
 
     /// <summary>Copies in a room are called "Name (3)".</summary>
     private static string BaseName(string name)
