@@ -71,8 +71,12 @@ These existed in our earlier fork of Silksong Co-op (MIT) and were rebuilt on to
 - **Revive everywhere:** dying while a teammate is in the same room puts you in a cocoon outside fights too.
 - **Parkour is personal:** bounce pods, bounce blooms, balloons and crumbling or collapsing platforms only react to the
   player who uses them, so nobody breaks a platform for the other. The same goes for enemies that are there to bounce on
-  and come back by themselves (Wingmould, Mnemonid, Mnemonord, Driftlin, Cogwork Underfly, ...): everybody has their own,
+  and come back by themselves (Wingmould, Mnemonid, Mnemonord, Driftlin, Cogwork Underfly, Bilewater's floaters, ...): everybody has their own,
   with single-player HP.
+- **Your own loot and money:** what you take from a dead enemy counts for you only, and a wish that costs rosaries or
+  shards is paid by whoever turns it in.
+- **Follow to Act 3:** when a teammate reaches Act 3 the others are asked (`F5`) and decide themselves when to follow.
+- **Open choices stay on screen**, such as a save that does not take part in the shared playthrough yet.
 - **Invite Steam friends** button in the F5 menu, and a status line for the Steam lobby.
 - **Controller support** for giving up while waiting at a fight: hold `R3` (the prompt shows the button you use).
 - **Bosses that talk first** (Last Judge): the boss only comes in once every player finished the conversation.
@@ -85,6 +89,9 @@ These existed in our earlier fork of Silksong Co-op (MIT) and were rebuilt on to
 - **Sister Splinter:** the fight now ends when the boss is defeated (its spikes kept it "running").
 - **Great Conchflies:** both drillers stay with one player, so the fight ends for everybody.
 - **Trobbio:** no longer vanishes under the stage, or leaves a player held after his opening lines.
+- **Phantom** (Exhaust Organ): the needle and the fog are where the boss is for every player, and every player can answer
+  his guard and his last parry.
+- **Coming back into a boss fight:** the boss keeps its phase when it passes to a player who joined late.
 - **Widow:** the rage music plays for both players.
 - Boss detection ignores the HP scaling, so scaled normal enemies are not treated as bosses.
 - Owner changes are logged with position and state, to find sync problems from the logs.
