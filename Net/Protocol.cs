@@ -8,7 +8,7 @@ internal static class Protocol
     /// <summary>
     /// Bumped whenever the wire format changes, or when both games have to know the same fights. Client and server must match exactly.
     /// </summary>
-    public const int Version = 18;
+    public const int Version = 19;
 
     public const string AppKey = "MultipleHornets";
     public const int DefaultPort = 26960;
@@ -107,6 +107,14 @@ internal enum Msg : byte
     // A piece of a player's session log for the host, and the host's answer: how much of that log it has
     LogChunk = 68,
     LogReceived = 69,
+
+    // A player's tools as the others see them: a new object, what its parts look like, where all of them are, the end
+    // of one, and a sound one of them made
+    ToolSpawn = 70,
+    ToolParts = 71,
+    ToolMove = 72,
+    ToolEnd = 73,
+    ToolSound = 74,
 }
 
 internal static class NetExtensions

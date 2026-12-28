@@ -43,6 +43,7 @@ public partial class MultipleHornetsModPlugin : BaseUnityPlugin
         EnemyHpScaling.Init();
         TestingTools.Init();
         HeroSpawnMirror.Init();
+        ToolSync.Init();
         SteamBridge.Init();
         LogSharing.Init();
 
@@ -69,6 +70,7 @@ internal sealed class Runner : MonoBehaviour
             GameState.Refresh();
             Session.Update();
             PlayerSync.Update();
+            ToolSync.Update();
             MapIcons.Update();
             CloakColors.Update();
             WorldSync.Update();
@@ -97,6 +99,7 @@ internal sealed class Runner : MonoBehaviour
         {
             PlayerSync.LateUpdate();
             EnemySync.LateUpdate();
+            ToolSync.LateUpdate();
         }
         catch (Exception e)
         {
