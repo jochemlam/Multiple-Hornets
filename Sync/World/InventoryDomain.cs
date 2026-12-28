@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using HarmonyLib;
 using HutongGames.PlayMaker.Actions;
@@ -129,21 +130,34 @@ internal sealed class InventoryDomain : IWorldDomain
     }
 
     /// <summary>
-    /// The player who turned the wish in used up its items; do the same here, but only when the items are all
-    /// there so nothing goes negative. A donation takes nothing here: whoever turned the wish in paid it.
+    /// The player who turned the wish in used up its items; do the same here. Whoever joined halfway can have fewer,
+    /// those go too, but never below zero. A donation takes nothing here: whoever turned the wish in paid it.
     /// </summary>
     private static void ConsumeTargetsIfPossible(FullQuestBase quest)
     {
         if (!quest.ConsumeTargetIfApplicable) return;
 
+        var complete = true;
         foreach (var target in quest.Targets)
         {
             if (!target.Counter || !target.Counter.CanConsume) continue;
             if (target.Counter is QuestTargetCurrency) return;
-            if (target.Counter is CollectableItem item && item.CollectedAmount < target.Count) return;
+            if (target.Counter is CollectableItem item && item.CollectedAmount < target.Count) complete = false;
         }
 
-        quest.ConsumeTarget();
+        if (complete)
+        {
+            quest.ConsumeTarget();
+            return;
+        }
+
+        foreach (var target in quest.Targets)
+        {
+            if (target.Counter is CollectableItem { CanConsume: true, CollectedAmount: > 0 } item)
+            {
+                item.Consume(Math.Min(item.CollectedAmount, target.Count), showCounter: false);
+            }
+        }
     }
 
     private static void AutoEquipSilkSkill(ToolItem tool)

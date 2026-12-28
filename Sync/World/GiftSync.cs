@@ -14,7 +14,8 @@ namespace MultipleHornetsMod.Sync.World;
 /// <list type="bullet">
 /// <item>A world pickup is tied to that pickup, so it is shared once and late joiners get it too.</item>
 /// <item>A unique item is shared once.</item>
-/// <item>Enemy drops, repeatable purchases and courier deliveries stay personal, everyone gets their own.</item>
+/// <item>What a wish asks to collect counts for everybody, once per find (<see cref="WishItems"/>).</item>
+/// <item>Other enemy drops, repeatable purchases and courier deliveries stay personal, everyone gets their own.</item>
 /// <item>Anything else (NPC gifts, wish rewards) is shared live.</item>
 /// </list>
 /// </summary>
@@ -28,10 +29,12 @@ internal static class GiftSync
     private static CollectableItemPickup? _pickup;
     private static PersistentBoolItem? _fsmSource;
     private static bool _paidForByCollector;
-    private static bool _lootingCorpse;
+    private static CorpseItems? _body;
     private static ShopItem? _shop;
     private static bool _catchUp;
-    private static int _counter;
+
+    /// <summary>Starts at the clock: a player who restarts the game gets the same id, and their gifts are new ones.</summary>
+    private static int _counter = (int)(DateTime.UtcNow - new DateTime(2026, 1, 1)).TotalSeconds;
 
     public static IWorldDomain Domain { get; } = new GiftDomain();
 
@@ -48,7 +51,11 @@ internal static class GiftSync
         }
     }
 
-    public static void OnPickupEnd() => _pickup = null;
+    public static void OnPickupEnd()
+    {
+        WishItems.Forget(_pickup);
+        _pickup = null;
+    }
 
     public static void OnFsmCollectStart(Fsm fsm)
     {
@@ -62,9 +69,9 @@ internal static class GiftSync
         _paidForByCollector = false;
     }
 
-    public static void OnCorpseLootStart() => _lootingCorpse = true;
+    public static void OnCorpseLootStart(CorpseItems body) => _body = body;
 
-    public static void OnCorpseLootEnd() => _lootingCorpse = false;
+    public static void OnCorpseLootEnd() => _body = null;
 
     public static void OnShopStart(ShopItem shop)
     {
@@ -84,6 +91,13 @@ internal static class GiftSync
     {
         if (gained <= 0 || WorldSync.IsApplying || !WorldSync.IsActive) return;
 
+        if (IsWishFind(item))
+        {
+            var source = _body ? _body!.transform : _pickup ? _pickup!.transform : HeroController.instance.transform;
+            WishItems.Report(item, gained, _counter++, source.position);
+            return;
+        }
+
         var key = GiftKey(item);
         if (key == null) return;
 
@@ -98,10 +112,17 @@ internal static class GiftSync
     public static bool TeammateGotIt()
     {
         if (WorldSync.IsApplying || !WorldSync.IsActive) return false;
+        if (WishItems.WasTaken(_pickup)) return true;
 
         var key = OnceOnlyKey();
         return key != null && FromTeammates.Contains(key);
     }
+
+    /// <summary>What has a place of its own in the world is already shared once by that.</summary>
+    private static bool IsWishFind(CollectableItem item) =>
+        !item.IsUnique && !_paidForByCollector && !_fsmSource && WishItems.Contains(item) &&
+        !(_pickup && (_pickup!.persistent || !string.IsNullOrEmpty(_pickup.playerDataBool))) &&
+        !(_shop && !string.IsNullOrEmpty(_shop!.playerDataBoolName));
 
     private static string? OnceOnlyKey()
     {
@@ -123,7 +144,7 @@ internal static class GiftSync
         if (_paidForByCollector || item is DeliveryQuestItem) return null;
 
         // The body lies in every game and everyone searches their own, sharing it as well counts one enemy twice.
-        if (_lootingCorpse) return item.IsUnique ? WorldKeys.GiftUnique + item.name : null;
+        if (_body) return item.IsUnique ? WorldKeys.GiftUnique + item.name : null;
 
         if (_fsmSource) return PersistentKey(_fsmSource!);
 
@@ -159,6 +180,7 @@ internal static class GiftSync
         {
             Handled.Clear();
             FromTeammates.Clear();
+            WishItems.Reset();
         }
 
         public void CaptureAll(WorldReporter reporter)
@@ -172,6 +194,7 @@ internal static class GiftSync
         public string? Apply(WorldEntry entry)
         {
             if (entry.Value <= 0 || !Handled.Add(entry.Key)) return null;
+            if (entry.Key.StartsWith(WorldKeys.GiftWish)) return WishItems.Apply(entry);
 
             var item = CollectableItemManager.GetItemByName(entry.Extra);
             if (!item) return null;
@@ -248,7 +271,7 @@ internal static class FsmCollectPatch
 [HarmonyPatch(typeof(CorpseItems), "DoPickupItems")]
 internal static class CorpseLootPatch
 {
-    private static void Prefix() => GiftSync.OnCorpseLootStart();
+    private static void Prefix(CorpseItems __instance) => GiftSync.OnCorpseLootStart(__instance);
 
     private static void Finalizer() => GiftSync.OnCorpseLootEnd();
 }

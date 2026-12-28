@@ -81,6 +81,9 @@ internal static class WorldKeys
     public const string GiftPlayerDataPickup = "g:pb:";
     public const string GiftUnique = "g:u:";
 
+    /// <summary>Something a wish asks to collect, see <see cref="WishItems"/>.</summary>
+    public const string GiftWish = "g:w:";
+
     public static MergeRule RuleFor(string key)
     {
         if (key.StartsWith(SceneInt)) return MergeRule.Latest;
