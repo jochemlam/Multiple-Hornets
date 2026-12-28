@@ -213,6 +213,7 @@ internal static class HealthDiePatch
             if (__state || !__instance.isDead) return;
 
             var entity = EnemySync.GetEntity(__instance);
+            if (entity != null) entity.Died = true;
             if (entity is { IsPuppet: false }) EnemySync.OnOwnedDied(entity, attackDirection, attackType);
         }
         catch (Exception e)

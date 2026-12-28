@@ -194,6 +194,10 @@ internal sealed class Entity
     private readonly List<MonoBehaviour> _enabledMovers = new();
     private float _deathAppliedAt = -1f;
     private bool _wasDead;
+
+    /// <summary>The game's own death ran, which is what an arena counts. A script can also just mark an enemy dead.</summary>
+    public bool Died { get; set; }
+
     private int _deathAttempts;
 
     private Entity(uint id, HealthManager health)
@@ -680,6 +684,10 @@ internal sealed class Entity
     /// <summary>Performs a death the owner reported.</summary>
     public void ApplyDeath(float? direction, AttackTypes attackType)
     {
+        // The small enemies of Bilewater mark themselves dead in their "Die" state, which a puppet plays before this.
+        // Their arena then never counted them here, and the next wave only started for the owner.
+        if (Health.isDead && !Died && Health.battleScene && !Health.hasSpecialDeath) Health.isDead = false;
+
         if (Health.isDead) return;
 
         if (!GameObject.activeInHierarchy)
@@ -768,6 +776,7 @@ internal sealed class Entity
 
         // Its next death starts from nothing, or it would count as one that failed to finish.
         _wasDead = false;
+        Died = false;
         _deathAppliedAt = -1f;
         _deathAttempts = 0;
         foreach (var binding in Fsms) binding.PlayedAfterDeath.Clear();
