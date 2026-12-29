@@ -6,6 +6,7 @@ using LiteNetLib;
 using LiteNetLib.Utils;
 using MultipleHornetsMod.Core;
 using MultipleHornetsMod.Game;
+using MultipleHornetsMod.Game.Players;
 using MultipleHornetsMod.Net;
 using MultipleHornetsMod.Sync.Enemies;
 using UnityEngine;
@@ -28,6 +29,8 @@ internal static class Cocoon
     private const float RestingLift = 0.6f;
     private const int TerrainMask = 1 << (int)GlobalEnums.PhysLayers.TERRAIN;
 
+    private const int WaterMask = 1 << (int)GlobalEnums.PhysLayers.SOFT_TERRAIN;
+
     private static readonly Dictionary<ushort, CocoonView> Views = new();
 
     private static bool _down;
@@ -40,6 +43,9 @@ internal static class Cocoon
     private static Vector2 _position;
     private static CocoonView? _own;
     private static string _scene = "";
+
+    /// <summary>Where our hero stood last in the running fight. The gates are closed, so a teammate can get there too.</summary>
+    private static Vector2? _stoodAt;
 
     public static GlobalEnums.HazardType LastHazard { get; set; }
 
@@ -70,14 +76,20 @@ internal static class Cocoon
         {
             // Only quitting gets a hero in a cocoon out of the room. The server notices by itself.
             _scene = scene;
+            _stoodAt = null;
             Release();
             ClearViews();
         }
 
-        if (!_down) return;
-
         var hero = HeroController.SilentInstance;
         if (!hero) return;
+
+        if (!_down)
+        {
+            if (!FightGate.IsFightRunning) _stoodAt = null;
+            else if (hero!.cState.onGround && !hero.cState.swimming && !hero.cState.hazardDeath) _stoodAt = hero.transform.position;
+            return;
+        }
 
         // Whoever won the fight for us does not have to come over and hit us as well.
         if (_inFight && !FightGate.IsFightRunning)
@@ -102,12 +114,12 @@ internal static class Cocoon
         var scene = GameState.CurrentScene;
         if (!Session.Players.Values.Any(player => player.Scene == scene)) return false;
 
-        Log.Debug("Hero is down in a cocoon");
         _down = true;
         _inFight = FightGate.IsFightRunning;
         _hits = 0;
         _cooldownUntil = 0f;
         _position = FindRestingPlace(hero);
+        Log.Debug($"Hero is down in a cocoon at {_position}, died at {(Vector2)hero.transform.position} by {LastHazard}");
 
         // Not zero, that would be a real death to anything that checks, and it could end up in a save.
         hero.playerData.healthBlue = 0;
@@ -179,7 +191,8 @@ internal static class Cocoon
 
     /// <summary>
     /// Where a teammate can get to it. Hazards kill somewhere nobody can stand, the game's own place to come back to
-    /// after them is safe. The same goes for dying in mid-air with no ground below.
+    /// after them is safe. The same goes for dying in mid-air with no ground below. In a fight that place is no good: it is
+    /// at the door the hero came in by, outside the closed gates (the arena above the water in Bilewater).
     /// </summary>
     private static Vector2 FindRestingPlace(HeroController hero)
     {
@@ -187,6 +200,8 @@ internal static class Cocoon
         var inTheOpen = LastHazard is GlobalEnums.HazardType.ENEMY or GlobalEnums.HazardType.EXPLOSION && !Physics2D.OverlapPoint(from, TerrainMask);
         if (!inTheOpen || !TryFindGround(from, out var ground))
         {
+            if (_inFight && TryFindGroundInFight(out ground)) return Above(hero, ground);
+
             from = hero.playerData.hazardRespawnLocation;
             if (!TryFindGround(from, out ground)) return from + Vector2.up * RestingLift;
         }
@@ -194,11 +209,31 @@ internal static class Cocoon
         return Above(hero, ground);
     }
 
+    private static bool TryFindGroundInFight(out Vector2 ground)
+    {
+        ground = default;
+        if (_stoodAt is { } stoodAt && TryFindGround(stoodAt, out ground)) return true;
+
+        foreach (var remote in PlayerSync.RemotePlayers)
+        {
+            if (remote && remote.HasPosition && !IsPlayerDown(remote.PlayerId) && TryFindGround(remote.transform.position, out ground)) return true;
+        }
+
+        return false;
+    }
+
     private static bool TryFindGround(Vector2 from, out Vector2 ground)
     {
         var hit = Physics2D.Raycast(from, Vector2.down, GroundRange, TerrainMask);
         ground = hit.point;
-        return hit.collider;
+        return hit.collider && !(_inFight && IsUnderWater(from, ground));
+    }
+
+    /// <summary>The bottom of a pool is ground as well, but nobody gets down there.</summary>
+    private static bool IsUnderWater(Vector2 from, Vector2 ground)
+    {
+        var surface = Physics2D.Linecast(from, ground, WaterMask).collider;
+        return surface && surface.GetComponentInParent<SurfaceWaterRegion>();
     }
 
     /// <summary>
