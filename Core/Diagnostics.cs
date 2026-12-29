@@ -33,6 +33,8 @@ internal static class Diagnostics
                 var position = hero.transform.position;
                 heroText = $"hero ({position.x:0.0},{position.y:0.0}) input={hero.acceptingInput} " +
                            $"control={!hero.controlReqlinquished} transition={hero.transitionState} dead={hero.cState.dead}";
+                // Who holds her: the game keeps the NPC, bench or door she is busy with here.
+                if (hero.controlReqlinquished && InteractManager.BlockingInteractable is { } busy && busy) heroText += $" busy={busy.name}";
             }
 
             Log.Debug($"Status: scene={GameState.CurrentScene} game={(gm ? gm.GameState.ToString() : "none")} " +

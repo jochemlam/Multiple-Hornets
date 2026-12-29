@@ -28,7 +28,7 @@ internal static class DialogueMirror
     private const float PartnerMayClickAfter = 5f, FollowTimeout = 20f;
     private const int MaxText = 6000;
 
-    private static bool _applying, _leading, _leadingBoss, _following, _heldHero;
+    private static bool _applying, _leading, _leadingBoss, _following, _heldHero, _mirrorBox;
     private static ushort _leader;
     private static float _boxAt;
     private static string _scene = "";
@@ -37,6 +37,12 @@ internal static class DialogueMirror
 
     /// <summary>A boss's conversation runs in our game, started while we ran that boss.</summary>
     internal static bool LeadingBossConversation => _leading && _leadingBoss;
+
+    /// <summary>
+    /// Another player's bubble is still on screen here, closing animation included. When it is gone, the game ends the
+    /// dialogue of the NPC it belongs to, also when that NPC is by then talking to us.
+    /// </summary>
+    private static bool MirrorBoxOpen => _mirrorBox && (_mirrorBox = BoxRunning());
 
     public static void Init()
     {
@@ -51,6 +57,7 @@ internal static class DialogueMirror
     internal static void Reset()
     {
         _leading = false;
+        _mirrorBox = false;
         StopFollowing();
     }
 
@@ -64,10 +71,11 @@ internal static class DialogueMirror
         var changed = scene != _scene;
         _scene = scene;
         if (changed) _leading = false;
-        if (!_following) return;
+        if (!_following && !MirrorBoxOpen) return;
         if (!changed && Time.unscaledTime - _boxAt < FollowTimeout) return;
         Log.Info($"[Dialogue] Conversation of player {_leader} let go ({(changed ? "room changed" : "no bubble for 20 s")})");
         try { Apply(() => DialogueBox.EndConversation(true, null)); } catch (Exception e) { Log.Exception("DialogueMirror.Update", e); }
+        _boxAt = Time.unscaledTime; // the box needs a moment to close: do not end it again every frame
         StopFollowing();
     }
 
@@ -89,6 +97,7 @@ internal static class DialogueMirror
         new[] { typeof(string), typeof(NPCControlBase), typeof(bool), typeof(DialogueBox.DisplayOptions), typeof(Action), typeof(Action) })]
     private static void PostfixStart(string text, NPCControlBase instigator, bool overrideContinue, DialogueBox.DisplayOptions displayOptions)
     {
+        if (!_applying) _mirrorBox = false; // our own conversation took the box over
         if (!Session.IsConnected || _applying || _following || string.IsNullOrEmpty(text)) return;
         var hero = HeroController.SilentInstance;
         if (!hero) return;
@@ -139,6 +148,17 @@ internal static class DialogueMirror
         StopFollowing();
     }
 
+    /// <summary>
+    /// No talking or sitting down while another player's bubble is still closing. The end of that bubble broke off
+    /// Hornet's walk to the same NPC: she walked on into the wall and never got control back (Wormways, 29 Dec 2026).
+    /// </summary>
+    [HarmonyPostfix]
+    [HarmonyPatch(typeof(InteractManager), nameof(InteractManager.CanInteract), MethodType.Getter)]
+    private static void PostfixCanInteract(ref bool __result)
+    {
+        if (__result && MirrorBoxOpen) __result = false;
+    }
+
     // ---- The others ---------------------------------------------------------------------------------------------
 
     private static void OnMessage(NetDataReader reader)
@@ -161,7 +181,9 @@ internal static class DialogueMirror
                         ?.Invoke(AccessTools.Field(typeof(DialogueBox), "_instance").GetValue(null), null));
                     break;
                 case KindEnd:
-                    if (!_following || sender != _leader) return;
+                    // Also when our copy of the text ran out first: the box stays open until this end.
+                    if (sender != _leader || (!_following && !MirrorBoxOpen)) return;
+                    Log.Debug($"[Dialogue] Conversation of player {sender} ended");
                     Apply(() => DialogueBox.EndConversation(true, null));
                     StopFollowing();
                     break;
@@ -189,6 +211,7 @@ internal static class DialogueMirror
         {
             if (sender != _leader) return;
             _boxAt = Time.unscaledTime;
+            _mirrorBox = true;
             Apply(() => DialogueBox.StartConversation(text, npc, (flags & 1) != 0, options, StopFollowing, StopFollowing));
             return;
         }
@@ -211,7 +234,15 @@ internal static class DialogueMirror
             return;
         }
 
+        // Already walking or talking to an NPC of our own: another bubble would break that off for good.
+        if (!boss && InteractManager.BlockingInteractable is NPCControlBase own && own)
+        {
+            Log.Info($"[Dialogue] Conversation of player {sender} not shown: busy with {own.name}");
+            return;
+        }
+
         _following = true;
+        _mirrorBox = true;
         _leader = sender;
         _boxAt = Time.unscaledTime;
         // Moving on during the bubbles left followers stuck in animations: hold Hornet still until it ends.
@@ -233,6 +264,12 @@ internal static class DialogueMirror
         _applying = true;
         try { action(); }
         finally { _applying = false; }
+    }
+
+    private static bool BoxRunning()
+    {
+        var box = AccessTools.Field(typeof(DialogueBox), "_instance").GetValue(null) as DialogueBox;
+        return box && (bool)AccessTools.Field(typeof(DialogueBox), "isDialogueRunning").GetValue(box);
     }
 
     private static bool IsBossConversation(NPCControlBase? npc)
