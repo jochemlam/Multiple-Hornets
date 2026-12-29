@@ -195,6 +195,9 @@ internal sealed class Entity
     private float _deathAppliedAt = -1f;
     private bool _wasDead;
 
+    /// <summary>The health its owner reported last.</summary>
+    private int? _ownerHp;
+
     /// <summary>The game's own death ran, which is what an arena counts. A script can also just mark an enemy dead.</summary>
     public bool Died { get; set; }
 
@@ -527,6 +530,7 @@ internal sealed class Entity
 
         if (puppet)
         {
+            _ownerHp = null;
             _interpolator.Clear();
             _hasRemoteTransform = false;
             if (Body)
@@ -565,6 +569,14 @@ internal sealed class Entity
         LastSentHp = int.MinValue;
 
         if (Health.isDead) return;
+
+        // The states of the owner can refill it here too (Muckmen heal when they dive), and that copy decides from now on.
+        // Less is fine, those are hits of ours the owner did not see anymore.
+        if (_ownerHp < Health.hp)
+        {
+            Log.Debug($"Enemy {Name} had {Health.hp} hp here, its owner left it at {_ownerHp}");
+            Health.hp = _ownerHp.Value;
+        }
 
         if (IsCarryingOwnerAway())
         {
@@ -711,6 +723,7 @@ internal sealed class Entity
 
     public void ApplyHp(int hp)
     {
+        _ownerHp = hp;
         if (!Health.isDead) Health.hp = hp;
     }
 
@@ -820,6 +833,7 @@ internal sealed class Entity
 
         // Its next death starts from nothing, or it would count as one that failed to finish.
         _wasDead = false;
+        _ownerHp = null;
         Died = false;
         _deathAppliedAt = -1f;
         _deathAttempts = 0;

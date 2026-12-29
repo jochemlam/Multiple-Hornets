@@ -1,4 +1,6 @@
 using System;
+using System.Reflection;
+using HarmonyLib;
 using MultipleHornetsMod.Core;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -17,6 +19,10 @@ internal static class RemoteHit
     public const byte FlagExtraDamage = 4;
     public const byte FlagBlocked = 8;
     public const byte FlagParried = 16;
+    public const byte FlagPierced = 32;
+
+    /// <summary>By name: the game we build against lacks it.</summary>
+    private static readonly FieldInfo? IgnoreBlock = AccessTools.Field(typeof(HitInstance), "IgnoreBlock");
 
     private static GameObject? _source;
 
@@ -38,7 +44,7 @@ internal static class RemoteHit
             var source = GetSource();
             source.transform.position = new Vector3(attackerPosition.x, attackerPosition.y, 0f);
 
-            entity.Health.Hit(new HitInstance
+            var hit = new HitInstance
             {
                 Source = source,
                 AttackType = attackType,
@@ -56,7 +62,16 @@ internal static class RemoteHit
                 SilkGeneration = HitSilkGeneration.None,
                 // Level 0 makes the scaling multiplier 1, the attacker's game already scaled the damage.
                 DamageScalingLevel = 0,
-            });
+            };
+
+            if ((flags & FlagPierced) != 0 && IgnoreBlock != null)
+            {
+                object boxed = hit;
+                IgnoreBlock.SetValue(boxed, true);
+                hit = (HitInstance)boxed;
+            }
+
+            entity.Health.Hit(hit);
         }
         finally
         {

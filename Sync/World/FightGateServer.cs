@@ -25,6 +25,8 @@ internal sealed class FightGateServer
         server.Register(Msg.FightReady, OnReady);
         server.Register(Msg.FightStarted, OnStarted);
         server.Register(Msg.FightCancel, (player, _) => Remove(player));
+        server.Register(Msg.FightRuns, (player, reader) =>
+            server.BroadcastToScene(player.Scene, GameServer.BeginRelay(Msg.FightRuns, player, reader), Protocol.ChannelControl, DeliveryMethod.ReliableOrdered, player));
         server.PlayerJoined += OnPlayerJoined;
         server.PlayerLeft += OnPlayerLeft;
         server.PlayerSceneChanged += OnPlayerSceneChanged;

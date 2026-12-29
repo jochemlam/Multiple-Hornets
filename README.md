@@ -97,6 +97,10 @@ These existed in our earlier fork of Silksong Co-op (MIT) and were rebuilt on to
   his guard and his last parry.
 - **Coming back into a boss fight:** the boss keeps its phase when it passes to a player who joined late.
 - **Widow:** the rage music plays for both players.
+- **Attacks that go through a guard:** silk skills and the harpoon hurt a shielded enemy for every player, not only for the
+  one whose game runs it.
+- **Changing owner:** an enemy keeps the health its last owner saw (Muckmen of Bilewater healed), and one whose script fails
+  for a player keeps following its owner.
 - **Father of the Flame:** every hit counts for everybody, so the lanterns, the second phase and the end come at the same
   time in every game. Like other bosses it has more health in co-op. The wisps stay everybody's own.
 - Boss detection ignores the HP scaling, so scaled normal enemies are not treated as bosses.

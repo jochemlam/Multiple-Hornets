@@ -214,6 +214,7 @@ internal static class EnemySync
             catch (Exception e)
             {
                 action.Finished = true;
+                action.Entered = false; // or leaving the state fails on it again
                 Log.Exception($"Puppet action {action.GetType().Name} in {state.Name}", e);
             }
             finally
@@ -393,6 +394,8 @@ internal static class EnemySync
         if (hit.IgnoreInvulnerable) flags |= RemoteHit.FlagIgnoreInvulnerable;
         if (hit.IsNailTag) flags |= RemoteHit.FlagNailTag;
         if (extraDamage) flags |= RemoteHit.FlagExtraDamage;
+        // Some tools go through a guard. This one did here, or there would be no damage to send.
+        if (entity.Health.IsInvincible) flags |= RemoteHit.FlagPierced;
 
         SendHit(entity, damage, hit, direction, flags);
     }
@@ -510,6 +513,9 @@ internal static class EnemySync
         catch (Exception e)
         {
             Log.Exception($"ForceSwitchState {fsm.Name}/{state.Name}", e);
+
+            // Leaving the old state failed halfway. In no state at all it would ignore its owner until the room reloads.
+            if (fsm.ActiveState == null) fsm.SwitchState(state);
         }
         finally
         {

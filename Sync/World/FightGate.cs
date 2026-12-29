@@ -46,6 +46,8 @@ internal static class FightGate
     {
         Session.RegisterHandler(Msg.FightStatus, OnFightStatus);
         Session.RegisterHandler(Msg.FightRelease, OnFightRelease);
+        Session.RegisterHandler(Msg.FightRuns, OnFightRuns);
+        Session.PlayerSceneChanged += OnPlayerSceneChanged;
         Session.Disconnected += OnDisconnected;
     }
 
@@ -363,6 +365,26 @@ internal static class FightGate
         _followUpsUntil = Time.unscaledTime + FollowUpSeconds;
         Drop();
         Run(held);
+    }
+
+    private static void OnPlayerSceneChanged(PlayerInfo player, string oldScene)
+    {
+        if (_fightRunning && player.Scene == _scene) SendKey(Msg.FightRuns, _scene);
+    }
+
+    /// <summary>
+    /// A boss that starts its own fight (Trobbio, Seth) is past that already for somebody who comes back, and never told them.
+    /// Going down then counted as outside a fight: winning it did not free them, and the cocoon could be outside the arena.
+    /// </summary>
+    private static void OnFightRuns(NetDataReader reader)
+    {
+        reader.GetUShort();
+        if (_fightRunning || reader.GetSafeString(128) != _scene || _scene != GameState.CurrentScene) return;
+
+        Log.Debug($"The fight in {_scene} still runs");
+        _fightRunning = true;
+        _sawBoss = false;
+        _sawBattle = false;
     }
 
     /// <summary>Nobody is left to wait for. The trigger will not fire again, so the fight has to start from here.</summary>
