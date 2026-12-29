@@ -8,7 +8,7 @@ internal static class Protocol
     /// <summary>
     /// Bumped whenever the wire format changes, or when both games have to know the same fights. Client and server must match exactly.
     /// </summary>
-    public const int Version = 20;
+    public const int Version = 21;
 
     public const string AppKey = "MultipleHornets";
     public const int DefaultPort = 26960;
@@ -115,6 +115,9 @@ internal enum Msg : byte
     ToolMove = 72,
     ToolEnd = 73,
     ToolSound = 74,
+
+    // Father of the Flame, a boss without the health every other enemy has
+    EffigyHit = 75,
 }
 
 internal static class NetExtensions

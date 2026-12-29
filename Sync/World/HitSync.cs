@@ -34,7 +34,7 @@ internal static class HitSync
         var hero = HeroController.SilentInstance;
         if (!hero || damager.transform.root != hero.transform.root) return;
         if (target.GetComponentInParent<HealthManager>(true)) return;
-        if (IsBouncer(target)) return;
+        if (IsBouncer(target) || EffigySync.Handles(target)) return;
 
         var now = Time.realtimeSinceStartup;
         if (LastSent.TryGetValue(target, out var last) && now - last < RepeatInterval) return;

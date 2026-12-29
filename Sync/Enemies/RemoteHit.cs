@@ -21,7 +21,7 @@ internal static class RemoteHit
     private static GameObject? _source;
 
     /// <summary>True while a remote hit is applied. Patches use it to skip rewards for the local hero.</summary>
-    public static bool Active { get; private set; }
+    public static bool Active { get; set; }
 
     public static void Apply(Entity entity, int damage, AttackTypes attackType, float direction, float magnitude,
         float stunDamage, byte flags, NailElements element, Vector2 attackerPosition)

@@ -97,6 +97,8 @@ These existed in our earlier fork of Silksong Co-op (MIT) and were rebuilt on to
   his guard and his last parry.
 - **Coming back into a boss fight:** the boss keeps its phase when it passes to a player who joined late.
 - **Widow:** the rage music plays for both players.
+- **Father of the Flame:** every hit counts for everybody, so the lanterns, the second phase and the end come at the same
+  time in every game. Like other bosses it has more health in co-op. The wisps stay everybody's own.
 - Boss detection ignores the HP scaling, so scaled normal enemies are not treated as bosses.
 - Owner changes are logged with position and state, to find sync problems from the logs.
 

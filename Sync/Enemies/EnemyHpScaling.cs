@@ -33,6 +33,9 @@ internal static class EnemyHpScaling
 
     public static void Init() => Session.PlayerJoined += _ => ScaleAllActive();
 
+    /// <summary>For a boss that keeps its health somewhere else.</summary>
+    public static float BossMultiplier => Session.Settings.ScaleEnemyHp ? Math.Max(1f, (PlayerCount - 1) * BossFactor) : 1f;
+
     private static int PlayerCount => Session.IsConnected ? 1 + Session.Players.Count : 1;
 
     public static void Scale(HealthManager health)

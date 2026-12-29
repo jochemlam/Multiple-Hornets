@@ -19,6 +19,7 @@ internal static class FsmEnterStatePatch
             EnemySync.OnFsmEnterState(__instance, state);
             World.BerrySync.OnFsmEnterState(__instance, state);
             World.TriggerSync.OnFsmEnterState(__instance, state);
+            World.EffigySync.OnFsmEnterState(__instance, state);
             World.WhitewardCatchUp.OnFsmEnterState(__instance, state);
 
             // Corpses are not synced, each player's copy has to run this on its own.
