@@ -203,6 +203,9 @@ internal sealed class Entity
 
     private int _deathAttempts;
 
+    /// <summary>When a reported death was refused because this puppet still waited for a death sequence of its own.</summary>
+    private float _refusedAt = -1f;
+
     private Entity(uint id, HealthManager health)
     {
         Id = id;
@@ -776,7 +779,12 @@ internal sealed class Entity
 
         _deathAppliedAt = Time.realtimeSinceStartup;
         Log.Debug($"Puppet {Name} after death: dead={Health.isDead} active={GameObject.activeInHierarchy}");
-        if (Health.isDead || Health.hasSpecialDeath) return;
+        if (Health.isDead) return;
+        if (Health.hasSpecialDeath)
+        {
+            _refusedAt = Time.realtimeSinceStartup;
+            return;
+        }
 
         // Some enemies refuse to die while the local hero is dead; the owner already decided, so try again.
         if (_deathAttempts < MaxDeathAttempts || (HeroController.SilentInstance is { } hero && hero.cState.dead)) PendingDeath = true;
@@ -944,6 +952,16 @@ internal sealed class Entity
 
         if (PendingDeath && GameObject.activeInHierarchy)
         {
+            ApplyDeath(null, AttackTypes.Generic);
+            return;
+        }
+
+        // The state that ends such a sequence arrives after the death (Great Conchflies: one hung in the air for good after
+        // the win). It had its time to tell the room, and the owner's copy is gone.
+        if (_refusedAt >= 0f && Time.realtimeSinceStartup - _refusedAt > DeathCleanupTime && GameObject.activeInHierarchy)
+        {
+            _refusedAt = -1f;
+            Health.hasSpecialDeath = false;
             ApplyDeath(null, AttackTypes.Generic);
             return;
         }
