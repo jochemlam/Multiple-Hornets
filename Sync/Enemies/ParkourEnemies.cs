@@ -23,6 +23,10 @@ internal static class ParkourEnemies
         "Spike Lazy Flyer", // the climb through the destroyed Cradle
         "Swamp Drifter", // Bilewater's floaters: one hit and they never come back
         "Clam Air", "Clam Ground", // Sea of Sorrow, their updraft carries the hero
+
+        // Not for bouncing: the Wormways nests drop these on whoever is near, endlessly, and every game runs its own nests.
+        // Shared, each player also got the worms of the other: twice as many at one nest.
+        "Bone Worm",
     };
 
     /// <summary>

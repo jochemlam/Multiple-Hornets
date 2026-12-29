@@ -76,6 +76,7 @@ These existed in our earlier fork of Silksong Co-op (MIT) and were rebuilt on to
   player who uses them, so nobody breaks a platform for the other. The same goes for enemies that are there to bounce on
   and come back by themselves (Wingmould, Mnemonid, Mnemonord, Driftlin, Cogwork Underfly, Bilewater's floaters, ...): everybody has their own,
   with single-player HP.
+- **Worms from the walls of the Wormways** are personal too: shared, everybody also got the ones of the others.
 - **Wishes are done together:** what a wish asks to collect counts for everybody, whoever picks it up, once per find:
   the same body or drop is then gone in the other games too. Turning a wish in uses its items up for everybody, and
   rosaries or shards for it are paid once, by whoever turns it in. Other enemy drops are everybody's own.
