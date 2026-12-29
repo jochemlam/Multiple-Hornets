@@ -65,8 +65,9 @@ internal static class BattleSync
 
         var hero = HeroController.SilentInstance;
         var puppet = EnemySync.PuppetActionOwner;
-        var following = _following || puppet;
-        var position = _following ? _followPosition : puppet ? (Vector2)puppet!.transform.position : hero ? (Vector2)hero!.transform.position : Vector2.zero;
+        var followedAt = _following ? _followPosition : LavaChallenge.FollowedAt;
+        var following = followedAt != null || puppet;
+        var position = followedAt ?? (puppet ? (Vector2)puppet!.transform.position : hero ? (Vector2)hero!.transform.position : Vector2.zero);
         Running[battle] = position;
 
         if (!following)
@@ -189,7 +190,7 @@ internal static class BattleSync
 
     private static void Follow(BattleScene battle, IncomingBattle incoming)
     {
-        if (battle.completed || Running.ContainsKey(battle)) return;
+        if (battle.completed || Running.ContainsKey(battle) || LavaChallenge.FollowBattle(incoming.Position)) return;
 
         Log.Debug($"Battle {incoming.Path} follows a teammate");
         _following = true;
@@ -215,11 +216,17 @@ internal static class BattleSync
                 continue;
             }
 
-            if (!HasJoined(pair.Value.Trigger, pair.Value.Position)) continue;
+            if (!HasJoined(pair.Value.Trigger, pair.Value.Position))
+            {
+                // The game closes this roof with the start of the battle. Whoever is still above it could never get in.
+                if (LavaChallenge.IsHere && battle.activeDuringBattle) battle.activeDuringBattle.SetActive(false);
+                continue;
+            }
 
             Log.Debug($"Battle {battle.name} closes behind us");
             Waiting.Remove(battle);
             if (pair.Value.Trigger) pair.Value.Trigger!.enabled = false;
+            if (LavaChallenge.IsHere && battle.started && battle.activeDuringBattle) battle.activeDuringBattle.SetActive(true);
             battle.LockInBattle();
         }
     }
@@ -234,6 +241,7 @@ internal static class BattleSync
     {
         var hero = HeroController.SilentInstance;
         if (!hero) return false;
+        if (LavaChallenge.IsHere) return LavaChallenge.IsInArena(hero!.transform.position);
 
         return trigger ? trigger!.OverlapPoint(hero!.transform.position) : TriggerSync.CanReach(position);
     }

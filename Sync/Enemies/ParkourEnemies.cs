@@ -32,8 +32,15 @@ internal static class ParkourEnemies
     private static readonly Type? RestoredPlatform = AccessTools.TypeByName("HazardRespawnRestore");
 
     public static bool Contains(HealthManager health) =>
-        Names.Contains(BaseName(health.name)) ||
+        Names.Contains(BaseName(health.name)) || IsAboveLava(health) ||
         (RestoredPlatform != null && !health.battleScene && health.GetComponentInParent(RestoredPlatform, true));
+
+    /// <summary>On the way up from the rising lava (Far Fields). They only wake up once the battle below them is won.</summary>
+    private static bool IsAboveLava(HealthManager health)
+    {
+        var parent = health.transform.parent;
+        return parent && parent.name == "Ascent Enemies" && health.gameObject.scene.name == World.LavaChallenge.Scene;
+    }
 
     /// <summary>Copies in a room are called "Name (3)".</summary>
     private static string BaseName(string name)

@@ -41,6 +41,7 @@ internal static class Cocoon
     private static float _protectedUntil;
     private static float _nextHandOff;
     private static Vector2 _position;
+    private static float _standingHeight;
     private static CocoonView? _own;
     private static string _scene = "";
 
@@ -91,8 +92,8 @@ internal static class Cocoon
             return;
         }
 
-        // Whoever won the fight for us does not have to come over and hit us as well.
-        if (_inFight && !FightGate.IsFightRunning)
+        // Whoever won the fight for us does not have to come over and hit us as well. Nobody can once the lava rises.
+        if ((_inFight && !FightGate.IsFightRunning) || LavaChallenge.IsRising)
         {
             Free();
             return;
@@ -109,7 +110,7 @@ internal static class Cocoon
     /// <summary>Whether this death ends in a cocoon. Called by the game's own death, before anything of it happened.</summary>
     public static bool TryGoDown(HeroController hero, bool nonLethal)
     {
-        if (_allowDeath || _down || nonLethal || !Session.IsConnected || FightGate.IsMemoryRoom) return false;
+        if (_allowDeath || _down || nonLethal || !Session.IsConnected || FightGate.IsMemoryRoom || LavaChallenge.IsRising) return false;
 
         var scene = GameState.CurrentScene;
         if (!Session.Players.Values.Any(player => player.Scene == scene)) return false;
@@ -196,17 +197,22 @@ internal static class Cocoon
     /// </summary>
     private static Vector2 FindRestingPlace(HeroController hero)
     {
+        // Only now: the size of a collider that is off, as it is in the cocoon, reads as zero.
+        _standingHeight = hero.col2d.bounds.extents.y - hero.col2d.offset.y + RestingLift;
+
         Vector2 from = hero.transform.position;
+        if (LavaChallenge.TryGetArenaGround(from, out var platform)) return Above(platform);
+
         var inTheOpen = LastHazard is GlobalEnums.HazardType.ENEMY or GlobalEnums.HazardType.EXPLOSION && !Physics2D.OverlapPoint(from, TerrainMask);
         if (!inTheOpen || !TryFindGround(from, out var ground))
         {
-            if (_inFight && TryFindGroundInFight(out ground)) return Above(hero, ground);
+            if (_inFight && TryFindGroundInFight(out ground)) return Above(ground);
 
             from = hero.playerData.hazardRespawnLocation;
             if (!TryFindGround(from, out ground)) return from + Vector2.up * RestingLift;
         }
 
-        return Above(hero, ground);
+        return Above(ground);
     }
 
     private static bool TryFindGroundInFight(out Vector2 ground)
@@ -226,7 +232,7 @@ internal static class Cocoon
     {
         var hit = Physics2D.Raycast(from, Vector2.down, GroundRange, TerrainMask);
         ground = hit.point;
-        return hit.collider && !(_inFight && IsUnderWater(from, ground));
+        return hit.collider && !LavaChallenge.IsUnderLava(ground) && !(_inFight && IsUnderWater(from, ground));
     }
 
     /// <summary>The bottom of a pool is ground as well, but nobody gets down there.</summary>
@@ -238,10 +244,9 @@ internal static class Cocoon
 
     /// <summary>
     /// The hero falls from here once it is free. Starting with its collider inside the floor drops it through, so this
-    /// is above where it would stand, worked out the way the game does. Its collider is still on at this point.
+    /// is above where it would stand, worked out the way the game does.
     /// </summary>
-    private static Vector2 Above(HeroController hero, Vector2 ground) =>
-        ground + Vector2.up * (hero.col2d.bounds.extents.y - hero.col2d.offset.y + RestingLift);
+    private static Vector2 Above(Vector2 ground) => ground + Vector2.up * _standingHeight;
 
     private static void Free()
     {
@@ -252,6 +257,16 @@ internal static class Cocoon
         _protectedUntil = Time.unscaledTime + FreedInvulnerable;
         if (hero)
         {
+            // The cocoon hung in the air there, or on a floor that is gone by now.
+            var position = hero!.transform.position;
+            if (LavaChallenge.TryGetArenaGround(position, out var platform))
+            {
+                Vector3 spot = Above(platform);
+                spot.z = position.z;
+                hero.transform.position = spot;
+                LavaChallenge.RaisePlatform();
+            }
+
             var health = hero!.playerData.health;
             var target = Mathf.Min(FreedHealth, hero.playerData.CurrentMaxHealth);
             if (health < target) hero.AddHealth(target - health);

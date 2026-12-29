@@ -43,6 +43,10 @@ internal static class TriggerSync
         // The rock Fourth Chorus dies to falls once two of them went off, and hurts the boss only in its owner's game.
         new(new[] { "explode_wall" }, new[] { "Idle" }, new[] { "Strike" }),
 
+        // The floor that starts the battle above the lava, and the end of that battle, which starts the lava.
+        new(new[] { LavaChallenge.FloorName }, new[] { "Idle" }, new[] { LavaChallenge.FloorStrike }, scene: LavaChallenge.Scene),
+        new(new[] { "battle scene" }, new[] { "Idle" }, new[] { LavaChallenge.RiseStart }, scene: LavaChallenge.Scene),
+
         // Paying a toll retracts the machine. Without this the saved state makes it jump to the end for everyone else.
         new(new[] { "bell_toll_machine", "tube_toll_machine" },
             new[] { "Inert", "Prompt", "End Interaction", "Set Extra PD Bool" },
@@ -304,6 +308,10 @@ internal static class TriggerSync
         Apply(target, path, fsmName, stateName, position);
     }
 
+    /// <summary>Starts an object here that a teammate already started.</summary>
+    public static void Follow(GameObject target, string fsmName, string stateName, Vector2 position) =>
+        Apply(target, target.name, fsmName, stateName, position);
+
     private static void Apply(GameObject target, string path, string fsmName, string stateName, Vector2 position)
     {
         var rule = FindRule(target.name);
@@ -325,6 +333,14 @@ internal static class TriggerSync
             var state = fsm.GetState(stateName);
             if (state == null) return;
 
+            // Our own battle has to end for this, not only the part that comes after it.
+            if (stateName == LavaChallenge.RiseStart)
+            {
+                LavaChallenge.FollowRise();
+                return;
+            }
+
+            if (target.name == LavaChallenge.FloorName) LavaChallenge.OnFloorFollowed(position);
             StoreToucher(active, position);
 
             Log.Debug($"Object {path} follows a teammate: {active.Name} -> {stateName}");

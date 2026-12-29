@@ -77,6 +77,7 @@ internal sealed class Runner : MonoBehaviour
             WorldSync.Update();
             WorldServer.Current?.Update();
             BerrySync.Update();
+            LavaChallenge.Update();
             TriggerSync.Update();
             BattleSync.Update();
             FightGate.Update();
