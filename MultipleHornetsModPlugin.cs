@@ -70,6 +70,9 @@ internal sealed class Runner : MonoBehaviour
             Diagnostics.Update();
             GameState.Refresh();
             Session.Update();
+
+            // Carries the connection over Steam, so before everything that can fail: an error below cut players off.
+            SteamBridge.Update();
             PlayerSync.Update();
             ToolSync.Update();
             MapIcons.Update();
@@ -84,7 +87,6 @@ internal sealed class Runner : MonoBehaviour
             Cocoon.Update();
             EnemySync.Update();
             DialogueMirror.Update();
-            SteamBridge.Update();
             Unstuck.Update();
             HeroSpawnMirror.Update();
             LogSharing.Update();

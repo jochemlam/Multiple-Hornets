@@ -1,3 +1,5 @@
+using System.Reflection;
+using HarmonyLib;
 using MultipleHornetsMod.Core;
 using MultipleHornetsMod.Game;
 using UnityEngine;
@@ -30,6 +32,9 @@ internal static class LavaChallenge
 
     /// <summary>The platform the game raises for a hero who fell into the lava, the only ground here that is sure to come.</summary>
     private static readonly Vector2 PlatformTop = new(14.73f, 2.1f);
+
+    /// <summary>By name: the game update of December 2026 gave it another parameter, a direct call does not exist there.</summary>
+    private static readonly MethodInfo? TakeDamage = AccessTools.Method(typeof(HeroController), nameof(HeroController.TakeDamage));
 
     private static BattleScene? _battle;
     private static PlayMakerFSM? _floor;
@@ -148,7 +153,15 @@ internal static class LavaChallenge
 
         _nextRescue = Time.unscaledTime + RescueInterval;
         Log.Debug($"Hero is under the lava at {(Vector2)hero.transform.position}, bringing it back");
-        hero.TakeDamage(_rise.gameObject, GlobalEnums.CollisionSide.other, 1, GlobalEnums.HazardType.LAVA);
+        if (TakeDamage == null) return;
+
+        // What is left out is passed as its default.
+        var arguments = new object?[TakeDamage.GetParameters().Length];
+        arguments[0] = _rise.gameObject;
+        arguments[1] = GlobalEnums.CollisionSide.other;
+        arguments[2] = 1;
+        arguments[3] = GlobalEnums.HazardType.LAVA;
+        TakeDamage.Invoke(hero, arguments);
     }
 
     private static void FindObjects()
