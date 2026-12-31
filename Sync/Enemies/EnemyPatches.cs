@@ -68,6 +68,7 @@ internal static class FsmActivateActionsPatch
 {
     private static bool Prefix(FsmState __instance, int startIndex, ref bool __result)
     {
+        EnemySync.BeforeActions(__instance, startIndex);
         if (!EnemySync.UsesPuppetActions(__instance.Fsm)) return true;
 
         __result = EnemySync.ActivatePuppetActions(__instance, startIndex);

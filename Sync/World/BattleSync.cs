@@ -97,6 +97,20 @@ internal static class BattleSync
 
     public static bool IsRunning(BattleScene battle) => Running.ContainsKey(battle);
 
+    /// <summary>The battle whose waves are coming right now.</summary>
+    public static BattleScene? CurrentBattle
+    {
+        get
+        {
+            foreach (var battle in Running.Keys)
+            {
+                if (battle && battle.started && !battle.completed) return battle;
+            }
+
+            return null;
+        }
+    }
+
     /// <summary>A battle that ended normally stays in the list, the game only marks it as completed.</summary>
     public static bool IsAnyRunning
     {

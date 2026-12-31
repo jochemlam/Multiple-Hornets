@@ -87,6 +87,7 @@ internal static class EnemySync
     /// <summary>Set while a death reported by the owner is performed on a puppet.</summary>
     public static bool AuthorizedDeath { get; set; }
 
+    public static IEnumerable<Entity> All => Entities.Values;
     public static int EntityCount => Entities.Count;
     public static int OwnedCount => Entities.Values.Count(e => !e.IsPuppet);
 
@@ -335,6 +336,15 @@ internal static class EnemySync
         if (fsmEvent.Name == "INTERACT") SendClaim(binding.Entity, triggered: true);
     }
 
+    /// <summary>A state is about to run its actions, for the first time or because somebody takes the enemy over in it.</summary>
+    public static void BeforeActions(FsmState state, int startIndex)
+    {
+        if (startIndex == 0 && FsmBindings.Count > 0 && FsmBindings.TryGetValue(state.Fsm, out var binding))
+        {
+            binding.RememberEntrance(state, restarted: _forcingState);
+        }
+    }
+
     public static bool IsStartingUp(Fsm fsm) => FsmBindings.TryGetValue(fsm, out var binding) && binding.IsStartingUp;
 
     public static void OnFsmEnterState(Fsm fsm, FsmState state)
@@ -503,6 +513,8 @@ internal static class EnemySync
     /// <summary>Switches a puppet FSM to the owner's state, bypassing the transition block.</summary>
     public static void ForceSwitchState(Fsm fsm, FsmState state)
     {
+        if (fsm.ActiveState == state && FsmBindings.TryGetValue(fsm, out var binding)) binding.ReturnToEntrance();
+
         FsmExecutionStack.PushFsm(fsm);
         _forcingState = true;
         try

@@ -31,6 +31,7 @@ internal sealed class EntityServer
         server.Register(Msg.EffigyHit, (player, reader) => RelayToScene(Msg.EffigyHit, player, reader, DeliveryMethod.ReliableOrdered));
         server.Register(Msg.WorldTrigger, (player, reader) => RelayToScene(Msg.WorldTrigger, player, reader, DeliveryMethod.ReliableOrdered));
         server.Register(Msg.WorldBattle, (player, reader) => RelayToScene(Msg.WorldBattle, player, reader, DeliveryMethod.ReliableOrdered));
+        server.Register(Msg.ArenaStatus, (player, reader) => RelayToScene(Msg.ArenaStatus, player, reader, DeliveryMethod.ReliableOrdered));
         server.Register(Msg.EntityHit, OnHit);
         server.Register(Msg.EntityTransfer, OnTransfer);
         server.Register(Msg.EntityClaim, OnClaim);

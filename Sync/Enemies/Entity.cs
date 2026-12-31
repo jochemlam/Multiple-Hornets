@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using HutongGames.PlayMaker;
+using HutongGames.PlayMaker.Actions;
 using LiteNetLib.Utils;
 using MultipleHornetsMod.Core;
 using MultipleHornetsMod.Game.Players;
@@ -97,6 +98,47 @@ internal sealed class FsmBinding
     public float OwnDecisionTime { get; set; }
     public int OwnDecisionCount { get; set; }
     public float LastOwnDecision { get; set; } = -100f;
+
+    /// <summary>The running state that moves the enemy by a fixed distance, and where it was when that began.</summary>
+    private FsmState? _entrance;
+    private Vector3 _entranceFrom;
+
+    public bool IsEntering => _entrance != null && IsRunning && Fsm.ActiveState == _entrance && _entrance.StateTime < EntranceTime;
+
+    /// <summary>The longest an enemy is kept from changing hands, in case such a state never ends.</summary>
+    private const float EntranceTime = 3f;
+
+    public void RememberEntrance(FsmState state, bool restarted)
+    {
+        if (restarted && state == _entrance) return;
+
+        _entrance = state.Actions.Any(MovesByDistance) ? state : null;
+        _entranceFrom = Entity.Transform.position;
+    }
+
+    /// <summary>
+    /// Flying in is "10 up, then 10 down". Started over halfway, by whoever takes the enemy over, it ended that much too
+    /// high: above the ceiling of the arena in the Slab, which then waited for it for good.
+    /// </summary>
+    public void ReturnToEntrance()
+    {
+        if (_entrance == null || Fsm.ActiveState != _entrance) return;
+
+        Entity.Transform.position = _entranceFrom;
+        if (Entity.Body) Entity.Body!.position = _entranceFrom;
+    }
+
+    private bool MovesByDistance(FsmStateAction action)
+    {
+        var moved = action switch
+        {
+            AnimatePositionBy move => move.gameObject,
+            iTweenMoveBy move => move.gameObject,
+            _ => null,
+        };
+
+        return moved != null && action.Enabled && Fsm.GetOwnerDefaultTarget(moved) == Entity.Transform.gameObject;
+    }
 
     /// <summary>The last event a puppet refused that came from outside this FSM (a sensor, trigger or hit).</summary>
     public FsmEvent? BlockedEvent { get; set; }
@@ -214,6 +256,7 @@ internal sealed class Entity
         Name = GameObject.name;
         _fullHp = health.hp;
         Transform = FindBody(health);
+        Wave = health.GetComponentInParent<BattleWave>(true);
         Body = Transform.GetComponent<Rigidbody2D>();
         Sprite = Transform.GetComponent<tk2dBaseSprite>();
         Renderer2D = Sprite ? null : Transform.GetComponent<SpriteRenderer>();
@@ -240,6 +283,9 @@ internal sealed class Entity
     public GameObject GameObject { get; }
     public Transform Transform { get; }
     public Rigidbody2D? Body { get; }
+
+    /// <summary>The wave of an arena it is part of, looked up before anything in the fight can move it elsewhere.</summary>
+    public BattleWave? Wave { get; }
     public tk2dBaseSprite? Sprite { get; }
 
     /// <summary>Newer enemies draw with a SpriteRenderer instead of tk2d and face by its flipX.</summary>
@@ -292,6 +338,7 @@ internal sealed class Entity
     {
         get
         {
+            if (Fsms.Any(binding => binding.IsEntering)) return true;
             if (!Name.StartsWith("Swamp M")) return false;
 
             foreach (var binding in Fsms)
@@ -1029,6 +1076,16 @@ internal sealed class Entity
         {
             Transform.rotation = Quaternion.Euler(euler.x, _remoteRotationY, _remoteRotation);
         }
+    }
+
+    /// <summary>Puts an enemy we own somewhere else.</summary>
+    public void MoveTo(Vector2 position)
+    {
+        Transform.position = new Vector3(position.x, position.y, Transform.position.z);
+        if (!Body) return;
+
+        Body!.position = position;
+        Body.linearVelocity = Vector2.zero;
     }
 
     public float DistanceTo(Vector3 point) => Vector2.Distance(Transform.position, point);

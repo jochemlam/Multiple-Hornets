@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using BepInEx;
 using MultipleHornetsMod.Core;
 using MultipleHornetsMod.Game;
@@ -34,6 +35,7 @@ public partial class MultipleHornetsModPlugin : BaseUnityPlugin
         EffigySync.Init();
         WhitewardCatchUp.Init();
         BattleSync.Init();
+        ArenaRescue.Init();
         FightGateServer.Init();
         FightGate.Init();
         CocoonServer.Init();
@@ -56,7 +58,9 @@ public partial class MultipleHornetsModPlugin : BaseUnityPlugin
         runner.AddComponent<Runner>();
         runner.AddComponent<Overlay>();
 
-        Logger.LogInfo($"Multiple Hornets {Version} loaded. Detailed log: {SessionLog.FilePath}");
+        // All builds share one version number, the commit in this one tells whose log came from which build.
+        var build = typeof(MultipleHornetsModPlugin).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        Logger.LogInfo($"Multiple Hornets {Version} (build {build}, protocol {Protocol.Version}) loaded. Detailed log: {SessionLog.FilePath}");
     }
 }
 
@@ -86,6 +90,7 @@ internal sealed class Runner : MonoBehaviour
             FightGate.Update();
             Cocoon.Update();
             EnemySync.Update();
+            ArenaRescue.Update();
             DialogueMirror.Update();
             Unstuck.Update();
             HeroSpawnMirror.Update();

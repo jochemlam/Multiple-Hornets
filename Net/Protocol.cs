@@ -8,7 +8,7 @@ internal static class Protocol
     /// <summary>
     /// Bumped whenever the wire format changes, or when both games have to know the same fights. Client and server must match exactly.
     /// </summary>
-    public const int Version = 22;
+    public const int Version = 23;
 
     public const string AppKey = "MultipleHornets";
     public const int DefaultPort = 26960;
@@ -121,6 +121,9 @@ internal enum Msg : byte
 
     // Tells somebody who comes back that the fight in this room still runs
     FightRuns = 76,
+
+    // How far a player's arena is and which of its enemies are dead there
+    ArenaStatus = 77,
 }
 
 internal static class NetExtensions
