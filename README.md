@@ -31,7 +31,8 @@ The features are split by where they come from, so it is clear what this fork ad
 **Players**
 - See every other player in your room, with Hornet's real animations for every crest, and name tags.
 - Pick your own cloak color from the menu, other players see it too.
-- With the compass equipped, the map shows where everybody else is, in the color of their cloak.
+- Hold the map button and the quick map shows everybody, tinted in the color of their cloak. Players in another area are at
+  the edge of the screen, on their side. On the full map you need the compass to see them.
 - Chat and notifications (`Y` by default).
 
 **Shared enemies and bosses**

@@ -568,7 +568,9 @@ internal static class PlayerTint
     private static readonly Color DefaultColor = new(0.8f, 0.2f, 0.22f);
 
     public static Color Of(ushort playerId) =>
-        Session.TryGetPlayer(playerId, out var player) && player.CloakColor >= 0 ? CloakColors.ToUnityColor(player.CloakColor) : DefaultColor;
+        OfCloak(Session.TryGetPlayer(playerId, out var player) ? player.CloakColor : CloakPixels.NoColor);
+
+    public static Color OfCloak(int cloakColor) => cloakColor >= 0 ? CloakColors.ToUnityColor(cloakColor) : DefaultColor;
 
     public static void Apply(tk2dSprite sprite, Color color, float alpha)
     {
